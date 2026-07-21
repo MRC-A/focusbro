@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PeriodSelector } from "@/components/PeriodSelector";
 import { StatsCards } from "@/components/dashboard/StatsCards";
 import { EntriesList } from "@/components/dashboard/EntriesList";
+import { ExportImport } from "@/components/dashboard/ExportImport";
 import { getAllEntries } from "@/lib/entries";
 import { computeStats, filterEntriesByPeriod, type Period } from "@/lib/stats";
 import type { Entry } from "@/lib/types";
@@ -12,9 +13,13 @@ export default function Dashboard() {
   const [period, setPeriod] = useState<Period>("jour");
   const [entries, setEntries] = useState<Entry[] | null>(null);
 
-  useEffect(() => {
+  const reloadEntries = useCallback(() => {
     getAllEntries().then(setEntries);
   }, []);
+
+  useEffect(() => {
+    reloadEntries();
+  }, [reloadEntries]);
 
   const periodEntries = useMemo(
     () => (entries ? filterEntriesByPeriod(entries, period) : []),
@@ -35,6 +40,8 @@ export default function Dashboard() {
           <EntriesList entries={periodEntries} />
         </>
       )}
+
+      <ExportImport onImported={reloadEntries} />
     </div>
   );
 }

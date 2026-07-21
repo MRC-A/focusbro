@@ -25,3 +25,7 @@ export async function updateEntry(
 export async function deleteEntry(id: string): Promise<void> {
   await db.entries.delete(id);
 }
+
+export async function bulkUpsertEntries(entries: Entry[]): Promise<void> {
+  await db.entries.bulkPut(entries);
+}
