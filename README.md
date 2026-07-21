@@ -1,3 +1,5 @@
+(Test Claude Code)
+
 # FocusBro
 
 PWA minimaliste de suivi sportif quotidien — saisie du jour + dashboard (jour / semaine / mois), installable sur iPhone.
