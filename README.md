@@ -2,7 +2,7 @@
 
 PWA minimaliste de suivi sportif quotidien — saisie du jour + dashboard (jour / semaine / mois), installable sur iPhone.
 
-**Démo : [focusbro.vercel.app](https://focusbro.vercel.app)**
+
 
 ## Aperçu
 
