@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
 import { ToastProvider } from "@/components/Toast";
+import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -18,6 +19,16 @@ const geistMono = localFont({
 export const metadata: Metadata = {
   title: "FocusBro",
   description: "Suivi sportif quotidien",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "FocusBro",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#171717",
 };
 
 export default function RootLayout({
@@ -51,6 +62,7 @@ export default function RootLayout({
             </nav>
           </header>
           <main className="mx-auto max-w-md px-4 py-6">{children}</main>
+          <ServiceWorkerRegister />
         </ToastProvider>
       </body>
     </html>
