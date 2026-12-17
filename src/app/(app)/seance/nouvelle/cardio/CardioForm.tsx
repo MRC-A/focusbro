@@ -9,7 +9,11 @@ import { saveWorkout } from "../../actions";
 const WITH_DISTANCE: CardioType[] = ["course", "velo", "natation", "marche", "randonnee", "autre"];
 const WITH_ELEVATION: CardioType[] = ["course", "velo", "randonnee", "marche"];
 
-export function CardioForm({ initialType }: { initialType: CardioType }) {
+type PlanDefaults = { id: string; title: string; duration_min: number | null; distance_km: number | null };
+
+const fmt = (n: number | null) => (n === null ? undefined : String(n).replace(".", ","));
+
+export function CardioForm({ initialType, plan }: { initialType: CardioType; plan?: PlanDefaults }) {
   const [type, setType] = useState<CardioType>(initialType);
   const [rpe, setRpe] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +44,7 @@ export function CardioForm({ initialType }: { initialType: CardioType }) {
         avg_hr: int("avg_hr"),
         rpe,
         notes: get("notes").trim() || undefined,
-      });
+      }, plan?.id);
       if (res?.error) setError(res.error);
     });
   }
@@ -71,6 +75,7 @@ export function CardioForm({ initialType }: { initialType: CardioType }) {
           <input
             id="title"
             name="title"
+            defaultValue={plan?.title || undefined}
             placeholder={type === "padel" ? "Ex. : Match au club" : "Ex. : Footing facile"}
             className={inputClass}
           />
@@ -80,11 +85,24 @@ export function CardioForm({ initialType }: { initialType: CardioType }) {
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Durée (min)" id="duration_min">
-            <input id="duration_min" name="duration_min" inputMode="numeric" required className={inputClass} />
+            <input
+              id="duration_min"
+              name="duration_min"
+              inputMode="numeric"
+              required
+              defaultValue={fmt(plan?.duration_min ?? null)}
+              className={inputClass}
+            />
           </Field>
           {WITH_DISTANCE.includes(type) && (
             <Field label="Distance (km)" id="distance_km">
-              <input id="distance_km" name="distance_km" inputMode="decimal" className={inputClass} />
+              <input
+                id="distance_km"
+                name="distance_km"
+                inputMode="decimal"
+                defaultValue={fmt(plan?.distance_km ?? null)}
+                className={inputClass}
+              />
             </Field>
           )}
           {WITH_ELEVATION.includes(type) && (

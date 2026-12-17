@@ -9,6 +9,8 @@ import { FeedList } from "@/components/FeedList";
 import { ActivityCalendar } from "@/components/ActivityCalendar";
 import { activityCalendar, parsePeriod } from "@/lib/workouts/calendar";
 import { friendsFeed, friendsList } from "@/lib/friends/queries";
+import { PlannedList } from "@/components/PlannedList";
+import { parisToday, upcomingPlans } from "@/lib/workouts/plans";
 
 const DAY_LETTERS = ["L", "M", "M", "J", "V", "S", "D"];
 
@@ -21,7 +23,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // 12 mois pleins pour le calendrier (et assez de semaines pour la série).
   const since = new Date(new Date().getTime() - 380 * 86_400_000).toISOString();
   const friendsP = friendsList(supabase);
-  const [{ data: profile }, { data: workouts }, friends, feed] = await Promise.all([
+  const [{ data: profile }, { data: workouts }, friends, feed, plans] = await Promise.all([
     supabase.from("profiles").select("display_name, username, weekly_goal").eq("id", userId).single(),
     supabase
       .from("workouts")
@@ -32,6 +34,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       .limit(800),
     friendsP,
     friendsFeed(supabase, { userId, friends: friendsP, days: 7, limit: 3 }),
+    upcomingPlans(supabase, { userId, limit: 3 }),
   ]);
   const pendingRequests = friends.filter((f) => f.status === "en_attente" && !f.requested_by_me).length;
 
@@ -116,6 +119,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </ol>
         </div>
       </section>
+
+      {plans.length > 0 && (
+        <section aria-labelledby="planned-title" className="flex flex-col gap-2">
+          <h2 id="planned-title" className="text-[15px] font-semibold">
+            {plans.length > 1 ? "Séances prévues" : "Séance prévue"}
+          </h2>
+          <PlannedList plans={plans} today={parisToday()} />
+        </section>
+      )}
 
       <Link href="/seance/nouvelle" className="flex h-[52px] items-center justify-center rounded-[14px] bg-accent text-base font-bold text-bg">
         Ajouter une séance

@@ -21,8 +21,11 @@ describe("serveur MCP", () => {
       "historique_exercice",
       "importer_sorties_strava",
       "lister_seances",
+      "preparer_seance",
       "profil_et_semaine",
+      "seances_prevues",
       "supprimer_seance",
+      "supprimer_seance_prevue",
     ]);
   });
 
@@ -49,6 +52,60 @@ describe("serveur MCP", () => {
     expect(rpc).toHaveBeenCalledWith("save_workout", {
       payload: expect.objectContaining({ source: "claude", cardio_type: "padel", duration_min: 90 }),
     });
+  });
+
+  it("prépare une séance muscu à l'avance, sans l'enregistrer comme faite", async () => {
+    const { createMcpServer } = await import("@/lib/mcp/server");
+    const rpc = vi.fn();
+    const insert = vi.fn(() => ({ select: async () => ({ data: [{ id: "plan-1" }], error: null }) }));
+    const from = vi.fn(() => ({ insert }));
+    const server = createMcpServer({ supabase: { rpc, from } as never, userId: "u", appUrl: "https://app.test" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const res = await client.callTool({
+      name: "preparer_seance",
+      arguments: {
+        date: "2026-12-18",
+        categorie: "muscu",
+        titre: "Haut du corps",
+        exercices: [{ nom: "Développé couché haltères", notes: "2 × 5 + 2 × 2 kg par haltère", series: [{ reps: 6, kg: 26 }, { reps: 6, kg: 26 }] }],
+      },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(rpc).not.toHaveBeenCalled();
+    expect(from).toHaveBeenCalledWith("planned_workouts");
+    expect(insert).toHaveBeenCalledWith({
+      category: "muscu",
+      cardio_type: null,
+      title: "Haut du corps",
+      planned_for: "2026-12-18",
+      duration_min: null,
+      distance_km: null,
+      notes: "",
+      exercises: [
+        {
+          name: "Développé couché haltères",
+          notes: "2 × 5 + 2 × 2 kg par haltère",
+          sets: [{ reps: 6, weight_kg: 26 }, { reps: 6, weight_kg: 26 }],
+        },
+      ],
+      user_id: "u",
+    });
+    const body = JSON.parse((res.content as { text: string }[])[0].text);
+    expect(body.lien).toBe("https://app.test/seance/nouvelle/muscu?plan=plan-1");
+  });
+
+  it("refuse une séance muscu prévue sans exercice", async () => {
+    const { createMcpServer } = await import("@/lib/mcp/server");
+    const from = vi.fn();
+    const server = createMcpServer({ supabase: { from } as never, userId: "u", appUrl: "https://app.test" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const res = await client.callTool({ name: "preparer_seance", arguments: { date: "2026-12-18", categorie: "muscu" } });
+    expect(res.isError).toBe(true);
+    expect(from).not.toHaveBeenCalled();
   });
 
   it("ne garde que date, sport, durée et distance des sorties Strava", async () => {

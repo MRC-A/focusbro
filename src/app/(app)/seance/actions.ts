@@ -8,7 +8,7 @@ import { workoutInputSchema, type WorkoutInput } from "@/lib/workouts/schema";
 
 export type SaveResult = { error: string } | undefined;
 
-export async function saveWorkout(input: WorkoutInput): Promise<SaveResult> {
+export async function saveWorkout(input: WorkoutInput, planId?: string): Promise<SaveResult> {
   const parsed = workoutInputSchema.safeParse(input);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -20,6 +20,12 @@ export async function saveWorkout(input: WorkoutInput): Promise<SaveResult> {
   if (error || !id) {
     console.error("save_workout", error?.code, error?.message);
     return { error: `Enregistrement impossible (${error?.code ?? "inconnu"}). Réessaie.` };
+  }
+
+  // Séance lancée depuis une séance prévue : on la marque comme faite.
+  if (planId && z.uuid().safeParse(planId).success) {
+    const { error: planError } = await supabase.from("planned_workouts").update({ done_workout_id: id }).eq("id", planId);
+    if (planError) console.error("planned_workouts", planError.code, planError.message);
   }
 
   revalidatePath("/", "layout");
@@ -34,3 +40,10 @@ export async function deleteWorkout(formData: FormData) {
   redirect("/historique");
 }
 
+
+export async function deletePlan(formData: FormData) {
+  const id = z.uuid().parse(formData.get("id"));
+  const supabase = await createClient();
+  await supabase.from("planned_workouts").delete().eq("id", id);
+  revalidatePath("/", "layout");
+}

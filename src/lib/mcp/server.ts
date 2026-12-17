@@ -9,6 +9,7 @@ import { streakWeeks } from "@/lib/workouts/stats";
 import { startOfWeek } from "@/lib/workouts/week";
 import type { WorkoutDetail } from "@/lib/workouts/types";
 import { friendsFeed, friendsList, weeklyBoard } from "@/lib/friends/queries";
+import { parisToday, planInputSchema, planRow, upcomingPlans, type Plan } from "@/lib/workouts/plans";
 
 type Ctx = { supabase: Supabase; userId: string; appUrl: string };
 
@@ -83,7 +84,10 @@ export function createMcpServer(ctx: Ctx) {
         "appuie-toi sur le champ `comparaison` renvoyé par enregistrer_seance ou bilan_seance. Pour importer des sorties Strava, " +
         "lis-les avec le connecteur Strava puis utilise importer_sorties_strava (sans doublon grâce à l'ID Strava). " +
         "Strava ne sert qu'à remplir les métriques de FocusBro : date, sport, durée et distance (l'allure en découle). " +
-        "Si l'utilisateur envoie une capture d'écran d'un récap (Strava ou autre), lis-y ces valeurs, montre-les-lui, puis utilise enregistrer_seance.",
+        "Si l'utilisateur envoie une capture d'écran d'un récap (Strava ou autre), lis-y ces valeurs, montre-les-lui, puis utilise enregistrer_seance. " +
+        "Pour préparer une séance à l'avance, regarde d'abord l'historique (historique_exercice, lister_seances), propose la séance à l'utilisateur, " +
+        "puis enregistre-la avec preparer_seance : elle apparaît sur l'accueil de l'app et il la lance avec le formulaire pré-rempli. " +
+        "Une séance prévue n'est pas une séance faite : ne l'enregistre jamais avec enregistrer_seance.",
     },
   );
 
@@ -342,6 +346,116 @@ export function createMcpServer(ctx: Ctx) {
         })),
         lien: `${ctx.appUrl}/amis`,
       });
+    },
+  );
+
+  const planSummary = (p: Plan) => ({
+    id: p.id,
+    date_prevue: p.planned_for,
+    categorie: p.category,
+    type_cardio: p.cardio_type,
+    titre: p.title,
+    duree_min: p.duration_min,
+    distance_km: p.distance_km,
+    notes: p.notes || undefined,
+    exercices: p.category === "muscu" ? p.exercises.map((e) => ({ nom: e.name, notes: e.notes, series: e.sets.map((s) => ({ reps: s.reps, kg: s.weight_kg })) })) : undefined,
+    lien: `${ctx.appUrl}/seance/nouvelle/${p.category}?plan=${p.id}`,
+  });
+
+  server.registerTool(
+    "preparer_seance",
+    {
+      title: "Préparer une séance à l'avance",
+      description:
+        "Enregistre une séance PRÉVUE (pas encore faite). Elle s'affiche sur l'accueil de FocusBro avec un bouton Commencer qui ouvre le formulaire pré-rempli ; " +
+        "quand l'utilisateur l'enregistre, elle devient une vraie séance. Elle ne compte ni dans les stats ni dans le calendrier, et ses amis ne la voient pas. " +
+        "Muscu : `exercices` avec les séries cibles (reps, kg total ; kg vide = poids du corps) et, en `notes` d'exercice, le chargement par côté ou une consigne. " +
+        `Cardio : \`type_cardio\` obligatoire parmi ${CARDIO_HELP} avec durée / distance cibles et le détail (ex. fractionné) dans \`notes\`. ` +
+        "Passe `id` pour modifier une séance prévue existante au lieu d'en créer une.",
+      inputSchema: {
+        id: z.uuid().optional().describe("Séance prévue à modifier (sinon création)"),
+        date: z.iso.date().describe("Jour prévu, AAAA-MM-JJ (heure de Paris)"),
+        categorie: z.enum(["muscu", "cardio"]),
+        type_cardio: z.enum(CARDIO_TYPES).optional(),
+        titre: z.string().max(120).optional().describe("Ex. : Haut du corps, Fractionné 6 × 400 m"),
+        duree_min: z.number().int().min(0).max(1440).optional(),
+        distance_km: z.number().min(0).max(1000).optional(),
+        notes: z.string().max(4000).optional().describe("Consignes générales : échauffement, repos, allure…"),
+        exercices: z
+          .array(
+            z.object({
+              nom: z.string().min(1).max(80),
+              notes: z.string().max(1000).optional().describe("Ex. : 2 × 5 kg + 1 kg par côté, repos 2 min"),
+              series: z.array(setShape).min(1).max(50),
+            }),
+          )
+          .max(30)
+          .optional(),
+      },
+    },
+    async (a) => {
+      const parsed = planInputSchema.safeParse({
+        category: a.categorie,
+        cardio_type: a.type_cardio,
+        title: a.titre,
+        planned_for: a.date,
+        duration_min: a.duree_min,
+        distance_km: a.distance_km,
+        notes: a.notes,
+        exercises: a.exercices?.map((e) => ({ name: e.nom, notes: e.notes, sets: e.series.map((s) => ({ reps: s.reps, weight_kg: s.kg ?? null })) })),
+      });
+      if (!parsed.success) {
+        const i = parsed.error.issues[0];
+        return fail(`Séance prévue invalide (${i?.path.join(".") || "?"}) : ${i?.message}`);
+      }
+      const row = planRow(parsed.data);
+      const query = a.id
+        ? ctx.supabase.from("planned_workouts").update(row).eq("id", a.id).eq("user_id", ctx.userId).select("id")
+        : ctx.supabase.from("planned_workouts").insert({ ...row, user_id: ctx.userId }).select("id");
+      const { data, error } = await query;
+      if (error) return fail(`Enregistrement impossible : ${error.message}`);
+      if (!data?.length) return fail("Séance prévue introuvable.");
+      const id = data[0].id;
+      return text({
+        preparee: true,
+        id,
+        date_prevue: row.planned_for,
+        lien: `${ctx.appUrl}/seance/nouvelle/${row.category}?plan=${id}`,
+        accueil: ctx.appUrl,
+      });
+    },
+  );
+
+  server.registerTool(
+    "seances_prevues",
+    {
+      title: "Séances prévues",
+      description: "Séances préparées à l'avance et pas encore faites (jusqu'à 3 jours de retard), les plus proches d'abord.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const plans = await upcomingPlans(ctx.supabase, { userId: ctx.userId, limit: 30 });
+      return text({ aujourd_hui: parisToday(), nombre: plans.length, seances_prevues: plans.map(planSummary) });
+    },
+  );
+
+  server.registerTool(
+    "supprimer_seance_prevue",
+    {
+      title: "Supprimer une séance prévue",
+      description: "Retire une séance prévue (pas une séance faite). Demande confirmation à l'utilisateur avant.",
+      inputSchema: { id: z.uuid() },
+      annotations: { destructiveHint: true },
+    },
+    async ({ id }) => {
+      const { data, error } = await ctx.supabase
+        .from("planned_workouts")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", ctx.userId)
+        .select("id, title, planned_for");
+      if (error) return fail(`Suppression impossible : ${error.message}`);
+      return data?.length ? text({ supprimee: data[0] }) : fail("Séance prévue introuvable.");
     },
   );
 
