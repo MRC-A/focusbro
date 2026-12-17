@@ -13,8 +13,8 @@ Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via 
 
 ## Feuille de route
 
-1. **Fondations** : comptes, schéma Muscu / Cardio, accueil et profil ← *ici*
-2. Saisie, historique et tableau de bord
+1. **Fondations** : comptes, schéma Muscu / Cardio, accueil et profil
+2. **Saisie, historique et progrès** ← *ici*
 3. Serveur MCP pour Claude (enregistrer, lire l'historique, importer des sorties Strava)
 4. Amis et partage
 

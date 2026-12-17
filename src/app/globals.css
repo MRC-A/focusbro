@@ -14,7 +14,9 @@
   --color-faint: #8a8a90;
   --color-accent: #c6ff00;
   --color-accent-soft: #e2ff80;
-  --color-cardio: #ff9f43;
+  --color-cardio: #4da3ff;
+  --color-warn: #ff9f43;
+  --color-accent-dim: #1c2210;
 }
 
 html {

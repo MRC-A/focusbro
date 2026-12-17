@@ -3,20 +3,34 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+const icon = (d: React.ReactNode) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {d}
+  </svg>
+);
+
 const TABS = [
+  { href: "/", label: "Accueil", icon: icon(<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />) },
+  { href: "/progres", label: "Progrès", icon: icon(<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />) },
+  null,
   {
-    href: "/",
-    label: "Accueil",
-    icon: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
+    href: "/historique",
+    label: "Historique",
+    icon: icon(
+      <>
+        <rect x="3" y="4" width="18" height="17" rx="2" />
+        <path d="M3 9h18M8 2v4M16 2v4" />
+      </>,
+    ),
   },
   {
     href: "/profil",
     label: "Profil",
-    icon: (
+    icon: icon(
       <>
         <circle cx="12" cy="8" r="4" />
-        <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
-      </>
+        <path d="M4 21a8 8 0 0 1 16 0" />
+      </>,
     ),
   },
 ];
@@ -26,31 +40,34 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Navigation principale"
-      className="fixed inset-x-0 bottom-0 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-[#1c1c1f] bg-[#0f0f10]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
     >
-      <ul className="mx-auto flex max-w-md justify-around">
+      <ul className="mx-auto flex max-w-md items-start justify-around pt-2">
         {TABS.map((tab) => {
-          const active = tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
+          if (!tab) {
+            return (
+              <li key="add">
+                <Link
+                  href="/seance/nouvelle"
+                  aria-label="Ajouter une séance"
+                  className="-mt-[18px] flex h-14 w-14 items-center justify-center rounded-full bg-accent text-bg"
+                >
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                </Link>
+              </li>
+            );
+          }
+          const active = tab.href === "/" ? pathname === "/" || pathname.startsWith("/seance") : pathname.startsWith(tab.href);
           return (
             <li key={tab.href}>
               <Link
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-16 w-20 flex-col items-center justify-center gap-1 text-xs ${active ? "text-accent" : "text-faint"}`}
+                className={`flex h-[52px] w-16 flex-col items-center justify-center gap-1 text-[11px] ${active ? "text-accent" : "text-faint"}`}
               >
-                <svg
-                  width="22"
-                  height="22"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  {tab.icon}
-                </svg>
+                {tab.icon}
                 {tab.label}
               </Link>
             </li>

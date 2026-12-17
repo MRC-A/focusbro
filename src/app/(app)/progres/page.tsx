@@ -1,0 +1,283 @@
+import { CATEGORY_TABS, Tabs, parseCategory } from "@/components/Tabs";
+import { formatNumber } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
+import { pace } from "@/lib/workouts/advice";
+import { bestSet, estimated1RM, fmt, formatSet, volume } from "@/lib/workouts/compare";
+import { listWorkouts, recentMuscu } from "@/lib/workouts/queries";
+import { monthCalendar, streakWeeks, weeklySeries } from "@/lib/workouts/stats";
+import { startOfWeek } from "@/lib/workouts/week";
+
+const DAY = 86_400_000;
+const WEEKS = 12;
+const monthFmt = new Intl.DateTimeFormat("fr-FR", { month: "short", timeZone: "Europe/Paris" });
+const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
+
+function daysAgo(iso: string | undefined, now: number) {
+  if (!iso) return "jamais";
+  const d = Math.floor((now - new Date(iso).getTime()) / DAY);
+  return d <= 0 ? "aujourd'hui" : d === 1 ? "hier" : `il y a ${d} j`;
+}
+
+type Kpi = { label: string; value: string; note: string; tone?: "good" | "warn" };
+
+export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
+  const tab = parseCategory((await searchParams).type);
+  const supabase = await createClient();
+  const nowDate = new Date();
+  const now = nowDate.getTime();
+  const since = new Date(startOfWeek(nowDate).getTime() - 52 * 7 * DAY);
+
+  const [{ data: profile }, workouts, muscu] = await Promise.all([
+    supabase.from("profiles").select("weekly_goal").maybeSingle(),
+    listWorkouts(supabase, { since, limit: 1000 }),
+    recentMuscu(supabase, { since, limit: 400 }),
+  ]);
+  const goal = profile?.weekly_goal ?? 4;
+  const volumeById = new Map(muscu.map((w) => [w.id, volume(w.exercises)]));
+  const withVolume = workouts.map((w) => ({ ...w, volume: volumeById.get(w.id) ?? 0 }));
+
+  // --- Graphique 12 semaines
+  const series = weeklySeries(withVolume, tab, WEEKS, nowDate);
+  const chart = {
+    tout: { title: "Séances par semaine", unit: "", color: "bg-accent", ref: goal },
+    muscu: { title: "Volume muscu (tonnes)", unit: " t", color: "bg-accent", ref: null },
+    cardio: { title: "Heures de cardio", unit: " h", color: "bg-cardio", ref: null },
+  }[tab];
+  const max = Math.max(...series, chart.ref ?? 0, 1);
+  const firstWeek = new Date(startOfWeek(nowDate).getTime() - (WEEKS - 1) * 7 * DAY);
+
+  // --- Indicateurs
+  const last28 = withVolume.filter((w) => now - new Date(w.performed_at).getTime() < 28 * DAY);
+  const prev28 = withVolume.filter((w) => {
+    const age = now - new Date(w.performed_at).getTime();
+    return age >= 28 * DAY && age < 56 * DAY;
+  });
+  const lastOf = (cat: "muscu" | "cardio") => workouts.find((w) => w.category === cat);
+  const thisMonth = workouts.filter((w) => {
+    const d = new Date(w.performed_at);
+    return d.getMonth() === nowDate.getMonth() && d.getFullYear() === nowDate.getFullYear();
+  });
+
+  let kpis: Kpi[];
+  if (tab === "tout") {
+    const streak = streakWeeks(withVolume, goal, nowDate);
+    const lastMuscu = lastOf("muscu");
+    const lastCardio = lastOf("cardio");
+    kpis = [
+      { label: "Séances / sem.", value: fmt(Math.round((last28.length / 4) * 10) / 10), note: "moyenne 4 sem." },
+      { label: "Série en cours", value: `${streak} sem.`, note: `à ${goal}+ séances`, tone: streak > 0 ? "good" : undefined },
+      {
+        label: "Dernière muscu",
+        value: daysAgo(lastMuscu?.performed_at, now),
+        note: lastMuscu?.title || "—",
+        tone: lastMuscu && now - new Date(lastMuscu.performed_at).getTime() > 5 * DAY ? "warn" : undefined,
+      },
+      {
+        label: "Dernier cardio",
+        value: daysAgo(lastCardio?.performed_at, now),
+        note: lastCardio?.title || "—",
+        tone: lastCardio && now - new Date(lastCardio.performed_at).getTime() > 5 * DAY ? "warn" : undefined,
+      },
+    ];
+  } else if (tab === "muscu") {
+    const vol = (l: typeof last28) => l.filter((w) => w.category === "muscu").reduce((t, w) => t + w.volume, 0);
+    const v1 = vol(last28);
+    const v0 = vol(prev28);
+    const delta = v0 > 0 ? Math.round(((v1 - v0) / v0) * 100) : null;
+    kpis = [
+      { label: "Séances ce mois", value: String(thisMonth.filter((w) => w.category === "muscu").length), note: monthFmt.format(nowDate) },
+      {
+        label: "Volume 4 sem.",
+        value: `${fmt(Math.round(v1 / 100) / 10)} t`,
+        note: delta === null ? "pas de comparaison" : `${delta >= 0 ? "+" : ""}${delta} % vs 4 sem. avant`,
+        tone: delta === null ? undefined : delta >= 0 ? "good" : "warn",
+      },
+    ];
+  } else {
+    const cardio28 = last28.filter((w) => w.category === "cardio");
+    const runs = cardio28.filter((w) => w.cardio_type === "course");
+    const km = runs.reduce((t, w) => t + (w.distance_km ?? 0), 0);
+    const hours = cardio28.reduce((t, w) => t + (w.duration_min ?? 0), 0) / 60;
+    const padel = thisMonth.filter((w) => w.cardio_type === "padel");
+    const longest = workouts
+      .filter((w) => w.cardio_type === "course" && w.distance_km)
+      .sort((a, b) => (b.distance_km ?? 0) - (a.distance_km ?? 0))[0];
+    kpis = [
+      { label: "Course · km / 28 j", value: fmt(Math.round(km * 10) / 10), note: `${runs.length} sortie${runs.length > 1 ? "s" : ""}` },
+      { label: "Cardio · 28 j", value: `${fmt(Math.round(hours * 10) / 10)} h`, note: `${cardio28.length} séance${cardio28.length > 1 ? "s" : ""}` },
+      {
+        label: "Padel ce mois",
+        value: String(padel.length),
+        note: `${fmt(Math.round((padel.reduce((t, w) => t + (w.duration_min ?? 0), 0) / 60) * 10) / 10)} h au total`,
+      },
+      {
+        label: "Plus longue course",
+        value: longest ? `${fmt(longest.distance_km!)} km` : "—",
+        note: longest ? pace(longest.duration_min, longest.distance_km) ?? shortDate.format(new Date(longest.performed_at)) : "sur 12 mois",
+      },
+    ];
+  }
+
+  // --- Records muscu : meilleure série par exercice (exercices les plus pratiqués)
+  const records =
+    tab === "muscu"
+      ? [
+          ...muscu
+            .flatMap((w) => w.exercises.map((e) => ({ ...e, at: w.performed_at })))
+            .reduce((m, e) => {
+              const key = e.name.toLowerCase();
+              const cur = m.get(key) ?? { name: e.name, count: 0, sets: [] as typeof e.sets, lastAt: e.at };
+              cur.count++;
+              cur.sets.push(...e.sets);
+              m.set(key, cur);
+              return m;
+            }, new Map<string, { name: string; count: number; sets: { reps: number; weight_kg: number | null }[]; lastAt: string }>())
+            .values(),
+        ]
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 10)
+          .map((r) => {
+            const best = bestSet(r.sets);
+            const orm = best ? estimated1RM(best) : null;
+            return { name: r.name, best: formatSet(best), orm: orm ? `${fmt(Math.round(orm * 10) / 10)} kg` : "—", count: r.count };
+          })
+      : [];
+
+  // --- Calendrier du mois
+  const cal = monthCalendar(workouts, nowDate.getFullYear(), nowDate.getMonth());
+  const activeDays = cal.filter((c) => c && c.cats.length > 0).length;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="font-display text-[26px] font-bold tracking-tight">Progrès</h1>
+      <Tabs items={CATEGORY_TABS("/progres")} active={tab} />
+
+      <section aria-labelledby="chart-title" className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-[18px]">
+        <div className="flex items-baseline justify-between">
+          <h2 id="chart-title" className="text-[15px] font-semibold">
+            {chart.title}
+          </h2>
+          <span className="text-xs text-faint">{WEEKS} sem.</span>
+        </div>
+        <div className="relative flex h-[120px] items-end gap-1.5" role="img" aria-label={`${chart.title} : ${series.map((v) => fmt(v)).join(", ")}`}>
+          {chart.ref !== null && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 border-t border-dashed border-faint/60"
+              style={{ bottom: `${(chart.ref / max) * 120}px` }}
+            />
+          )}
+          {series.map((v, i) => (
+            <div
+              key={i}
+              title={`${fmt(v)}${chart.unit}`}
+              className={`flex-1 rounded-t-[4px] rounded-b-[2px] ${v ? chart.color : "bg-line"} ${v && i < series.length - 1 ? "opacity-70" : ""}`}
+              style={{ height: `${Math.max(3, Math.round((v / max) * 120))}px` }}
+            />
+          ))}
+        </div>
+        <div className="flex justify-between text-[11px] text-faint">
+          <span>{shortDate.format(firstWeek)}</span>
+          {chart.ref !== null && <span>Pointillés : objectif {chart.ref}</span>}
+          <span>Cette sem.</span>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-2 gap-2.5">
+        {kpis.map((k) => (
+          <div key={k.label} className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-3.5">
+            <span className="text-xs text-faint">{k.label}</span>
+            <span className="font-display text-[22px] font-bold leading-tight">{k.value}</span>
+            <span className={`truncate text-xs ${k.tone === "good" ? "text-accent" : k.tone === "warn" ? "text-warn" : "text-faint"}`}>
+              {k.note}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {tab === "muscu" && (
+        <section aria-labelledby="records-title" className="flex flex-col gap-2 rounded-[20px] border border-line bg-surface p-[18px]">
+          <h2 id="records-title" className="text-[15px] font-semibold">
+            Meilleures séries (12 mois)
+          </h2>
+          {records.length === 0 ? (
+            <p className="text-sm text-muted">Enregistre tes premières séances muscu pour voir tes records.</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-[11px] uppercase tracking-wide text-faint">
+                  <th className="py-1 font-normal">Exercice</th>
+                  <th className="py-1 font-normal">Meilleure</th>
+                  <th className="py-1 text-right font-normal">1RM est.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {records.map((r) => (
+                  <tr key={r.name} className="border-t border-line">
+                    <td className="py-2 pr-2">{r.name}</td>
+                    <td className="py-2 pr-2 text-muted">{r.best}</td>
+                    <td className="py-2 text-right tabular-nums text-muted">{r.orm}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+
+      <section aria-labelledby="cal-title" className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-[18px]">
+        <div className="flex items-baseline justify-between">
+          <h2 id="cal-title" className="text-[15px] font-semibold">
+            Calendrier
+          </h2>
+          <span className="text-xs text-faint">
+            {monthFmt.format(nowDate)} · {activeDays} jour{activeDays > 1 ? "s" : ""} actif{activeDays > 1 ? "s" : ""}
+          </span>
+        </div>
+        <div className="grid grid-cols-7 gap-[5px]">
+          {["L", "M", "M", "J", "V", "S", "D"].map((d, i) => (
+            <span key={i} className="text-center text-[10px] text-faint">
+              {d}
+            </span>
+          ))}
+          {cal.map((c, i) =>
+            c === null ? (
+              <span key={i} />
+            ) : (
+              <span
+                key={i}
+                title={`${c.day} : ${c.cats.join(" + ") || "repos"}`}
+                className={`flex aspect-square items-center justify-center rounded-md text-[10px] ${
+                  c.cats.length === 2
+                    ? "bg-[linear-gradient(90deg,var(--color-accent)_50%,var(--color-cardio)_50%)] text-bg"
+                    : c.cats[0] === "muscu"
+                      ? "bg-accent text-bg"
+                      : c.cats[0] === "cardio"
+                        ? "bg-cardio text-bg"
+                        : "bg-line text-faint"
+                }`}
+              >
+                {c.day}
+              </span>
+            ),
+          )}
+        </div>
+        <div className="flex gap-3.5 text-xs text-muted">
+          <span className="flex items-center gap-1.5">
+            <i className="h-2.5 w-2.5 rounded-[3px] bg-accent" />
+            Muscu
+          </span>
+          <span className="flex items-center gap-1.5">
+            <i className="h-2.5 w-2.5 rounded-[3px] bg-cardio" />
+            Cardio
+          </span>
+          <span className="flex items-center gap-1.5">
+            <i className="h-2.5 w-2.5 rounded-[3px] bg-[linear-gradient(90deg,var(--color-accent)_50%,var(--color-cardio)_50%)]" />
+            Les deux
+          </span>
+        </div>
+      </section>
+      <p className="text-center text-xs text-faint">{formatNumber(workouts.length)} séances sur 12 mois.</p>
+    </div>
+  );
+}

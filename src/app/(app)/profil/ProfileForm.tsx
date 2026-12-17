@@ -47,7 +47,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       <button type="submit" disabled={pending} className="h-12 rounded-xl bg-accent font-semibold text-bg disabled:opacity-60">
         {pending ? "Enregistrement…" : "Enregistrer"}
       </button>
-      <p role="status" className={`text-sm ${state.status === "error" ? "text-cardio" : "text-accent"}`}>
+      <p role="status" className={`text-sm ${state.status === "error" ? "text-warn" : "text-accent"}`}>
         {state.status === "saved" ? "Profil enregistré." : state.message}
       </p>
     </form>

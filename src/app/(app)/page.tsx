@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { CARDIO_LABELS } from "@/lib/workouts/schema";
+import Link from "next/link";
+import { WorkoutList } from "@/components/WorkoutList";
 import { startOfWeek, weekGrid } from "@/lib/workouts/week";
-import { formatDay, formatNumber, formatShortDay } from "@/lib/format";
+import { formatDay } from "@/lib/format";
+import { streakWeeks } from "@/lib/workouts/stats";
 
 const DAY_LETTERS = ["L", "M", "M", "J", "V", "S", "D"];
 
@@ -11,18 +13,32 @@ export default async function HomePage() {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
 
-  const since = new Date(startOfWeek(new Date()).getTime() - 21 * 86_400_000).toISOString();
+  const since = new Date(startOfWeek(new Date()).getTime() - 52 * 7 * 86_400_000).toISOString();
   const [{ data: profile }, { data: workouts }] = await Promise.all([
     supabase.from("profiles").select("display_name, weekly_goal").eq("id", auth.user.id).single(),
     supabase
       .from("workouts")
-      .select("id, category, cardio_type, title, performed_at, duration_min, distance_km")
+      .select("id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe")
       .gte("performed_at", since)
       .order("performed_at", { ascending: false })
-      .limit(50),
+      .limit(200),
   ]);
 
-  const list = workouts ?? [];
+  const list = (workouts ?? []).map((w) => ({ ...w, distance_km: w.distance_km === null ? null : Number(w.distance_km) }));
+  const streak = streakWeeks(list, profile?.weekly_goal ?? 4);
+  const now = new Date().getTime();
+  const daysSince = (cat: "muscu" | "cardio") => {
+    const last = list.find((w) => w.category === cat);
+    return last ? Math.floor((now - new Date(last.performed_at).getTime()) / 86_400_000) : null;
+  };
+  const nudges = (
+    [
+      ["muscu", daysSince("muscu")],
+      ["cardio", daysSince("cardio")],
+    ] as const
+  )
+    .filter(([, d]) => d !== null && d >= 5)
+    .map(([cat, d]) => `Pas de ${cat} depuis ${d} jours.`);
   const goal = profile?.weekly_goal ?? 4;
   const grid = weekGrid(list);
   const weekStart = startOfWeek(new Date()).getTime();
@@ -64,6 +80,12 @@ export default async function HomePage() {
           </text>
         </svg>
         <div className="flex flex-1 flex-col gap-2">
+          {streak > 0 && (
+            <p className="flex items-baseline gap-1.5">
+              <span className="font-display text-[28px] font-bold text-accent">{streak}</span>
+              <span className="text-sm text-muted">semaine{streak > 1 ? "s" : ""} d&apos;affilée à l&apos;objectif</span>
+            </p>
+          )}
           <p className="text-sm text-muted">
             {thisWeek >= goal
               ? "Objectif de la semaine atteint."
@@ -84,36 +106,36 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <Link href="/seance/nouvelle" className="flex h-[52px] items-center justify-center rounded-[14px] bg-accent text-base font-bold text-bg">
+        Ajouter une séance
+      </Link>
+
+      {nudges.length > 0 && (
+        <section aria-label="Rappel" className="flex flex-col gap-1 rounded-[20px] border border-line bg-surface p-[18px] text-sm">
+          <p className="text-xs text-faint">Rappel</p>
+          {nudges.map((n) => (
+            <p key={n}>{n}</p>
+          ))}
+        </section>
+      )}
+
       <section aria-labelledby="recent-title" className="flex flex-col gap-2">
-        <h2 id="recent-title" className="mt-2 text-[15px] font-semibold">
-          Dernières séances
-        </h2>
+        <div className="mt-2 flex items-center justify-between">
+          <h2 id="recent-title" className="text-[15px] font-semibold">
+            Dernières séances
+          </h2>
+          {list.length > 0 && (
+            <Link href="/historique" className="flex h-11 items-center text-sm text-accent">
+              Tout voir
+            </Link>
+          )}
+        </div>
         {list.length === 0 ? (
           <p className="rounded-[20px] border border-line bg-surface p-[18px] text-sm text-muted">
-            Aucune séance pour l&apos;instant. La saisie arrive dans la prochaine version, et Claude pourra aussi les envoyer
-            pour toi.
+            Aucune séance pour l&apos;instant. Ajoute ta première avec le bouton +, ou demande à Claude de l&apos;envoyer (bientôt).
           </p>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {list.slice(0, 10).map((w) => (
-              <li key={w.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
-                <span
-                  aria-hidden="true"
-                  className={`h-9 w-1.5 rounded-full ${w.category === "muscu" ? "bg-accent" : "bg-cardio"}`}
-                />
-                <div className="flex-1">
-                  <p className="font-medium">
-                    {w.title || (w.category === "muscu" ? "Muscu" : CARDIO_LABELS[w.cardio_type ?? "autre"])}
-                  </p>
-                  <p className="text-xs text-faint">
-                    {formatShortDay(w.performed_at)}
-                    {w.duration_min ? ` · ${w.duration_min} min` : ""}
-                    {w.distance_km ? ` · ${formatNumber(w.distance_km)} km` : ""}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <WorkoutList workouts={list.slice(0, 5)} />
         )}
       </section>
     </div>

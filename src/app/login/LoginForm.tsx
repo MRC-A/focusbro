@@ -31,7 +31,7 @@ export function LoginForm() {
         {sending ? "Envoi…" : "Recevoir un lien de connexion"}
       </button>
       {sent.error && (
-        <p role="alert" className="text-sm text-cardio">
+        <p role="alert" className="text-sm text-warn">
           {sent.error}
         </p>
       )}
@@ -67,7 +67,7 @@ function CodeForm({ email }: { email: string }) {
             {verifying ? "Vérification…" : "Se connecter"}
           </button>
           {state.error && (
-            <p role="alert" className="text-sm text-cardio">
+            <p role="alert" className="text-sm text-warn">
               {state.error}
             </p>
           )}

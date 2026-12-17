@@ -29,7 +29,7 @@ export default async function ProfilePage() {
       {profile ? (
         <ProfileForm profile={profile} />
       ) : (
-        <p role="alert" className="rounded-2xl border border-cardio/40 p-4 text-sm text-cardio">
+        <p role="alert" className="rounded-2xl border border-warn/40 p-4 text-sm text-warn">
           Impossible de charger ton profil ({error?.code ?? "inconnu"} : {error?.message ?? "aucune donnée"}).
         </p>
       )}

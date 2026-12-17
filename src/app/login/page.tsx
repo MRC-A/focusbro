@@ -9,7 +9,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <p className="mt-2 text-muted">La régularité avant tout. Muscu, cardio, et tes amis pour te tenir.</p>
       </div>
       {error && (
-        <p role="alert" className="rounded-xl border border-cardio/40 p-3 text-sm text-cardio">
+        <p role="alert" className="rounded-xl border border-warn/40 p-3 text-sm text-warn">
           Le lien a expiré ou a déjà servi. Demandes-en un nouveau.
         </p>
       )}
