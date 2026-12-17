@@ -39,6 +39,7 @@ input[type="time"] {
   min-width: 0;
   max-width: 100%;
   display: block;
+  line-height: 2.875rem; /* centre le texte dans un champ h-12 */
 }
 input::-webkit-date-and-time-value {
   text-align: left;
