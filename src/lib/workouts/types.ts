@@ -14,11 +14,8 @@ export type WorkoutSummary = {
   rpe: number | null;
 };
 
-export type Visibility = "amis" | "prive";
-
 export type WorkoutDetail = WorkoutSummary & {
   user_id: string;
-  visibility: Visibility;
   elevation_m: number | null;
   avg_hr: number | null;
   notes: string;

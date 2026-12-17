@@ -95,7 +95,7 @@ export default async function FriendsPage({ searchParams }: { searchParams: Prom
             ))}
           </ol>
           <p className="text-xs text-faint">
-            Compte toutes les séances, même privées : seul le nombre est partagé. Ton objectif : {goal} par semaine.
+            Ton objectif : {goal} par semaine.
           </p>
         </section>
       )}

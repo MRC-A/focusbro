@@ -18,7 +18,6 @@ const profileSchema = z.object({
   height_cm: optionalNumber(100, 250),
   weight_kg: optionalNumber(30, 250),
   weekly_goal: z.coerce.number().int().min(1).max(14),
-  default_visibility: z.enum(["amis", "prive"]),
 });
 
 export async function saveProfile(_prev: ProfileState, formData: FormData): Promise<ProfileState> {

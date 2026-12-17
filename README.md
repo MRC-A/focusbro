@@ -20,9 +20,7 @@ Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via 
 
 ### Amis et confidentialité
 
-- Une séance est **visible par tes amis** ou **privée** (réglage par défaut dans le profil, modifiable séance par séance).
-- Les sorties importées de Strava sont **privées par défaut** (conditions de l'API Strava) ; Claude ne les partage que si tu le demandes.
-- Le classement de la semaine compte toutes les séances, même privées : seul le nombre est partagé.
+- Toutes tes séances sont visibles par tes amis (et seulement par eux).
 - Tes amis voient ton prénom et ton pseudo, jamais ta taille ni ton poids.
 
 ## Mise en route
