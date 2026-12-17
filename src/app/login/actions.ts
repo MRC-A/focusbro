@@ -25,13 +25,29 @@ function explain(code: string | undefined): string {
     case "email_address_invalid":
       return "Cette adresse email est refusée.";
     default:
-      return `Envoi impossible${code ? ` (${code})` : ""}. Réessaie dans une minute.`;
+      return `Envoi impossible (${code ?? "inconnu"}). Réessaie dans une minute.`;
   }
+}
+
+/** Vérifie les variables d'environnement, pour un message clair si elles manquent. */
+function checkConfig(): string | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
+  if (!url) return "Configuration : NEXT_PUBLIC_SUPABASE_URL est absente de ce déploiement.";
+  if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url))
+    return `Configuration : NEXT_PUBLIC_SUPABASE_URL doit ressembler à https://abcd1234.supabase.co (reçu : ${url.slice(0, 60)}).`;
+  if (!key) return "Configuration : NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY est absente de ce déploiement.";
+  if (!key.startsWith("sb_publishable_") && !key.startsWith("eyJ"))
+    return "Configuration : NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ne ressemble pas à une clé publishable (sb_publishable_…).";
+  return null;
 }
 
 export async function sendCode(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const email = z.email().safeParse(String(formData.get("email") ?? "").trim());
   if (!email.success) return { step: "email", error: "Adresse email invalide." };
+
+  const config = checkConfig();
+  if (config) return { step: "email", email: email.data, error: config };
 
   const origin = (await headers()).get("origin") ?? "";
   const supabase = await createClient();
@@ -42,7 +58,9 @@ export async function sendCode(_prev: LoginState, formData: FormData): Promise<L
 
   if (error) {
     console.error("signInWithOtp", error.status, error.code, error.message);
-    return { step: "email", email: email.data, error: explain(error.code) };
+    // Sans code : Supabase injoignable (URL fausse, projet en pause…).
+    const code = error.code ?? (error.status ? `http_${error.status}` : error.name);
+    return { step: "email", email: email.data, error: explain(code) };
   }
   return { step: "code", email: email.data };
 }
