@@ -73,14 +73,14 @@ export type Database = {
           position: number;
           name: string;
           notes: string;
-          load_type: "barre" | "halteres" | "pdc" | "autre" | null;
+          load_type: "barre" | "halteres" | "pdc" | "temps" | "autre" | null;
         };
         Insert: {
           workout_id: string;
           position: number;
           name: string;
           notes?: string;
-          load_type?: "barre" | "halteres" | "pdc" | "autre" | null;
+          load_type?: "barre" | "halteres" | "pdc" | "temps" | "autre" | null;
           user_id?: string;
         };
         Update: Partial<Database["public"]["Tables"]["workout_exercises"]["Row"]>;

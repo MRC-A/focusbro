@@ -1,12 +1,13 @@
 import { z } from "zod";
 
-export const LOAD_TYPES = ["barre", "halteres", "pdc", "autre"] as const;
+export const LOAD_TYPES = ["barre", "halteres", "pdc", "temps", "autre"] as const;
 export type LoadType = (typeof LOAD_TYPES)[number];
 
 export const LOAD_LABELS: Record<LoadType, string> = {
   barre: "Barre",
   halteres: "Haltères",
   pdc: "Poids du corps",
+  temps: "Temps (gainage…)",
   autre: "Machine / autre",
 };
 
@@ -14,6 +15,7 @@ export const LOAD_SHORT: Record<LoadType, string> = {
   barre: "Barre",
   halteres: "Haltères",
   pdc: "PDC",
+  temps: "Temps",
   autre: "Autre",
 };
 
@@ -22,7 +24,8 @@ export function guessLoadType(name: string): LoadType {
   const n = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   if (/haltere|db\b|dumbbell/.test(n)) return "halteres";
   if (/barre|barbell|soulevé|souleve|squat|deadlift|sdt/.test(n)) return "barre";
-  if (/pompe|traction|dips|gainage|planche|abdo|crunch|burpee|chin|pull.?up|push.?up/.test(n)) return "pdc";
+  if (/gainage|planche|plank|chaise|hollow|l.?sit/.test(n)) return "temps";
+  if (/pompe|traction|dips|abdo|crunch|burpee|chin|pull.?up|push.?up/.test(n)) return "pdc";
   return "autre";
 }
 

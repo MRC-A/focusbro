@@ -78,5 +78,6 @@ describe("charges faisables", () => {
     expect(guessLoadType("Rowing barre")).toBe("barre");
     expect(guessLoadType("Tractions")).toBe("pdc");
     expect(guessLoadType("Poulie haute")).toBe("autre");
+    expect(guessLoadType("Gainage")).toBe("temps");
   });
 });
