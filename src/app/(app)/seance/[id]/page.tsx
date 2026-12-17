@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { BackButton } from "@/components/BackButton";
 import { workoutLabel } from "@/components/WorkoutList";
 import { formatDay, formatNumber } from "@/lib/format";
@@ -8,7 +8,9 @@ import { nextTimeAdvice, pace, speed } from "@/lib/workouts/advice";
 import { fmt, formatSet, setCount, volume, type Verdict } from "@/lib/workouts/compare";
 import { getWorkout, workoutReport } from "@/lib/workouts/queries";
 import { CARDIO_LABELS } from "@/lib/workouts/schema";
-import { deleteWorkout } from "../actions";
+import { KudosButton } from "@/components/KudosButton";
+import { friendsList, kudosFor, nameOf } from "@/lib/friends/queries";
+import { deleteWorkout, setVisibility } from "../actions";
 
 const VERDICT: Record<Verdict, { label: string; className: string }> = {
   progres: { label: "Progrès", className: "text-accent" },
@@ -38,11 +40,15 @@ export default async function WorkoutPage({
   const [{ id }, { nouvelle }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) redirect("/login");
   const w = await getWorkout(supabase, id);
   if (!w) notFound();
 
+  const mine = w.user_id === auth.user.id;
   const isMuscu = w.category === "muscu";
-  const comparisons = await workoutReport(supabase, w);
+  const [comparisons, kudos, friends] = await Promise.all([workoutReport(supabase, w), kudosFor(supabase, w.id), friendsList(supabase)]);
+  const author = mine ? null : nameOf(friends, w.user_id);
 
   const tiles: [string, string][] = isMuscu
     ? [
@@ -65,10 +71,11 @@ export default async function WorkoutPage({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
-        <BackButton href={nouvelle ? "/" : "/historique"} />
+        <BackButton href={!mine ? "/amis" : nouvelle ? "/" : "/historique"} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-display text-[22px] font-bold">{workoutLabel(w)}</h1>
           <p className="text-xs text-faint">
+            {author && <span className="font-semibold text-muted">{author} · </span>}
             {isMuscu ? "Muscu" : `Cardio · ${CARDIO_LABELS[w.cardio_type ?? "autre"]}`} · {formatDay(w.performed_at)}
           </p>
         </div>
@@ -136,23 +143,52 @@ export default async function WorkoutPage({
         </section>
       )}
 
+      {mine ? (
+        <section aria-label="Partage" className="flex flex-col gap-2 rounded-[18px] border border-line bg-surface p-4">
+          <form action={setVisibility} className="flex items-center gap-3">
+            <input type="hidden" name="id" value={w.id} />
+            <input type="hidden" name="visibility" value={w.visibility === "amis" ? "prive" : "amis"} />
+            <div className="flex-1 text-sm">
+              <p className="font-medium">{w.visibility === "amis" ? "Visible par tes amis" : "Privée"}</p>
+              <p className="text-xs text-faint">
+                {w.visibility === "amis" ? "Elle apparaît dans leur fil." : "Seul le nombre de séances compte dans le classement."}
+              </p>
+            </div>
+            <button type="submit" className="h-11 shrink-0 rounded-xl border border-line px-3 text-sm">
+              {w.visibility === "amis" ? "Rendre privée" : "Partager"}
+            </button>
+          </form>
+          {kudos.length > 0 && (
+            <p className="text-sm text-accent">
+              Bravo de {kudos.map((id) => nameOf(friends, id)).join(", ")}
+            </p>
+          )}
+        </section>
+      ) : (
+        <div className="flex items-center justify-center gap-3">
+          <KudosButton workoutId={w.id} count={kudos.length} active={kudos.includes(auth.user.id)} />
+        </div>
+      )}
+
       <p className="text-center text-xs text-faint">{SOURCE[w.source]}</p>
 
-      {isMuscu && (
+      {mine && isMuscu && (
         <Link href={`/seance/nouvelle/muscu?depuis=${w.id}`} className="flex h-12 items-center justify-center rounded-xl border border-line bg-surface font-medium">
           Refaire cette séance
         </Link>
       )}
 
-      <details className="text-sm">
-        <summary className="flex h-11 cursor-pointer items-center justify-center text-faint">Supprimer la séance</summary>
-        <form action={deleteWorkout} className="mt-2">
-          <input type="hidden" name="id" value={w.id} />
-          <button type="submit" className="h-12 w-full rounded-xl border border-warn/50 font-medium text-warn">
-            Confirmer la suppression
-          </button>
-        </form>
-      </details>
+      {mine && (
+        <details className="text-sm">
+          <summary className="flex h-11 cursor-pointer items-center justify-center text-faint">Supprimer la séance</summary>
+          <form action={deleteWorkout} className="mt-2">
+            <input type="hidden" name="id" value={w.id} />
+            <button type="submit" className="h-12 w-full rounded-xl border border-warn/50 font-medium text-warn">
+              Confirmer la suppression
+            </button>
+          </form>
+        </details>
+      )}
     </div>
   );
 }

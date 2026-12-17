@@ -8,6 +8,7 @@ import { CARDIO_TYPES, workoutInputSchema } from "@/lib/workouts/schema";
 import { streakWeeks } from "@/lib/workouts/stats";
 import { startOfWeek } from "@/lib/workouts/week";
 import type { WorkoutDetail } from "@/lib/workouts/types";
+import { friendsFeed, friendsList, weeklyBoard } from "@/lib/friends/queries";
 
 type Ctx = { supabase: Supabase; userId: string; appUrl: string };
 
@@ -27,6 +28,7 @@ function summarize(w: WorkoutDetail) {
     rpe: w.rpe,
     notes: w.notes || undefined,
     source: w.source,
+    visibilite: w.visibility,
   };
   if (w.category === "cardio") {
     return {
@@ -68,6 +70,10 @@ const setShape = z.object({
   kg: z.number().min(0).max(1000).nullish().describe("Charge totale en kg ; vide ou null = poids du corps"),
 });
 
+const VISIBILITY = z
+  .enum(["amis", "prive"])
+  .describe("amis = visible par ses amis dans FocusBro, prive = visible par lui seul. Absent : son réglage par défaut.");
+
 const CARDIO_HELP =
   "course (Run, TrailRun, VirtualRun), velo (Ride, VirtualRide, MountainBikeRide), padel (Padel), foot (Soccer), " +
   "natation (Swim), marche (Walk), randonnee (Hike), autre (tout le reste).";
@@ -98,7 +104,7 @@ export function createMcpServer(ctx: Ctx) {
         .eq("id", ctx.userId)
         .maybeSingle();
       const since = new Date(startOfWeek(new Date()).getTime() - 52 * 7 * 86_400_000);
-      const workouts = await listWorkouts(ctx.supabase, { since, limit: 1000 });
+      const workouts = await listWorkouts(ctx.supabase, { userId: ctx.userId, since, limit: 1000 });
       const weekStart = startOfWeek(new Date()).getTime();
       const thisWeek = workouts.filter((w) => new Date(w.performed_at).getTime() >= weekStart);
       const goal = profile?.weekly_goal ?? 4;
@@ -133,7 +139,7 @@ export function createMcpServer(ctx: Ctx) {
     },
     async ({ jours, categorie, limite }) => {
       const since = new Date(Date.now() - jours * 86_400_000);
-      const list = await listWorkouts(ctx.supabase, { since, category: categorie, limit: limite });
+      const list = await listWorkouts(ctx.supabase, { userId: ctx.userId, since, category: categorie, limit: limite });
       return text({ nombre: list.length, seances: list });
     },
   );
@@ -166,7 +172,7 @@ export function createMcpServer(ctx: Ctx) {
     },
     async ({ nom, limite }) => {
       const key = normalizeExerciseName(nom);
-      const workouts = await recentMuscu(ctx.supabase, { limit: 300 });
+      const workouts = await recentMuscu(ctx.supabase, { userId: ctx.userId, limit: 300 });
       const occurrences = workouts
         .flatMap((w) =>
           w.exercises
@@ -212,6 +218,7 @@ export function createMcpServer(ctx: Ctx) {
         fc_moy: z.number().int().min(30).max(250).optional(),
         rpe: z.number().int().min(1).max(10).optional().describe("Intensité ressentie de 1 à 10"),
         notes: z.string().max(4000).optional(),
+        visibilite: VISIBILITY.optional(),
         exercices: z
           .array(z.object({ nom: z.string().min(1).max(80), series: z.array(setShape).min(1).max(50) }))
           .max(30)
@@ -230,6 +237,7 @@ export function createMcpServer(ctx: Ctx) {
         avg_hr: a.fc_moy,
         rpe: a.rpe,
         notes: a.notes,
+        visibility: a.visibilite,
         source: "claude",
         exercises: a.exercices?.map((e) => ({ name: e.nom, sets: e.series.map((s) => ({ reps: s.reps, weight_kg: s.kg ?? null })) })) ?? [],
       });
@@ -271,13 +279,17 @@ export function createMcpServer(ctx: Ctx) {
           )
           .min(1)
           .max(50),
+        visibilite: VISIBILITY.optional().describe(
+          "Absent : les sorties restent privées (et une sortie déjà importée garde sa visibilité). « amis » seulement si l'utilisateur le demande.",
+        ),
       },
     },
-    async ({ sorties }) => {
+    async ({ sorties, visibilite }) => {
       const ids = sorties.map((s) => s.strava_id);
       const { data: existing } = await ctx.supabase
         .from("workouts")
         .select("external_id")
+        .eq("user_id", ctx.userId)
         .eq("source", "strava")
         .in("external_id", ids);
       const known = new Set((existing ?? []).map((e) => e.external_id));
@@ -296,6 +308,7 @@ export function createMcpServer(ctx: Ctx) {
           notes: s.notes,
           source: "strava" as const,
           external_id: s.strava_id,
+          visibility: visibilite,
         };
         const parsed = workoutInputSchema.safeParse(payload);
         if (!parsed.success) {
@@ -319,6 +332,38 @@ export function createMcpServer(ctx: Ctx) {
   );
 
   server.registerTool(
+    "amis_et_classement",
+    {
+      title: "Amis et classement",
+      description:
+        "Classement de régularité de la semaine (nombre de séances de l'utilisateur et de ses amis), demandes d'amis en attente et séances partagées par ses amis ces 7 derniers jours.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const friends = await friendsList(ctx.supabase);
+      const [board, feed] = await Promise.all([
+        weeklyBoard(ctx.supabase, startOfWeek(new Date())),
+        friendsFeed(ctx.supabase, { userId: ctx.userId, friends, days: 7, limit: 30 }),
+      ]);
+      return text({
+        classement_semaine: board.map((r) => ({ nom: r.is_me ? "moi" : r.display_name || r.username, seances: r.sessions })),
+        demandes_recues: friends.filter((f) => f.status === "en_attente" && !f.requested_by_me).map((f) => f.display_name),
+        seances_amis: feed.map((w) => ({
+          ami: w.author,
+          categorie: w.category,
+          type_cardio: w.cardio_type,
+          titre: w.title,
+          date: w.performed_at,
+          duree_min: w.duration_min,
+          distance_km: w.distance_km,
+          bravos: w.kudos,
+        })),
+        lien: `${ctx.appUrl}/amis`,
+      });
+    },
+  );
+
+  server.registerTool(
     "supprimer_seance",
     {
       title: "Supprimer une séance",
@@ -327,7 +372,12 @@ export function createMcpServer(ctx: Ctx) {
       annotations: { destructiveHint: true },
     },
     async ({ id }) => {
-      const { data, error } = await ctx.supabase.from("workouts").delete().eq("id", id).select("id, title, performed_at");
+      const { data, error } = await ctx.supabase
+        .from("workouts")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", ctx.userId)
+        .select("id, title, performed_at");
       if (error) return fail(`Suppression impossible : ${error.message}`);
       return data?.length ? text({ supprimee: data[0] }) : fail("Séance introuvable.");
     },

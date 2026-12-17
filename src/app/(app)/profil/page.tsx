@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ProfileForm } from "./ProfileForm";
@@ -7,7 +8,7 @@ export default async function ProfilePage() {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
 
-  const columns = "display_name, username, height_cm, weight_kg, weekly_goal";
+  const columns = "display_name, username, height_cm, weight_kg, weekly_goal, default_visibility";
   let { data: profile, error } = await supabase.from("profiles").select(columns).eq("id", auth.user.id).maybeSingle();
 
   // Profil absent (compte créé avant la migration) : on le crée.
@@ -33,6 +34,15 @@ export default async function ProfilePage() {
           Impossible de charger ton profil ({error?.code ?? "inconnu"} : {error?.message ?? "aucune donnée"}).
         </p>
       )}
+      <Link
+        href="/historique"
+        className="flex h-12 items-center justify-between rounded-xl border border-line bg-surface px-4 font-medium"
+      >
+        Historique de mes séances
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-faint" aria-hidden="true">
+          <path d="M9 6l6 6-6 6" />
+        </svg>
+      </Link>
       <form action="/auth/signout" method="post">
         <button type="submit" className="h-12 w-full rounded-xl border border-line text-muted">
           Se déconnecter

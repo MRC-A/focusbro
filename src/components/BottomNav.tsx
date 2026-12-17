@@ -14,12 +14,12 @@ const TABS = [
   { href: "/progres", label: "Progrès", icon: icon(<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />) },
   null,
   {
-    href: "/historique",
-    label: "Historique",
+    href: "/amis",
+    label: "Amis",
     icon: icon(
       <>
-        <rect x="3" y="4" width="18" height="17" rx="2" />
-        <path d="M3 9h18M8 2v4M16 2v4" />
+        <circle cx="9" cy="8" r="3.5" />
+        <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8" />
       </>,
     ),
   },
@@ -59,7 +59,7 @@ export function BottomNav() {
               </li>
             );
           }
-          const active = tab.href === "/" ? pathname === "/" || pathname.startsWith("/seance") : pathname.startsWith(tab.href);
+          const active = tab.href === "/" ? pathname === "/" || pathname.startsWith("/seance") || pathname.startsWith("/historique") : pathname.startsWith(tab.href);
           return (
             <li key={tab.href}>
               <Link

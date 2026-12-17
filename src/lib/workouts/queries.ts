@@ -7,7 +7,7 @@ import type { ExerciseRow, SetRow, WorkoutDetail, WorkoutSummary } from "./types
 export type Supabase = SupabaseClient<Database>;
 
 const SUMMARY = "id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe";
-const DETAIL = `${SUMMARY}, elevation_m, avg_hr, notes, source,
+const DETAIL = `${SUMMARY}, user_id, visibility, elevation_m, avg_hr, notes, source,
   workout_exercises(name, position, exercise_sets(reps, weight_kg, position))`;
 
 type RawExercise = { name: string; position: number; exercise_sets: (SetRow & { position: number })[] };
@@ -32,11 +32,17 @@ export async function getWorkout(supabase: Supabase, id: string): Promise<Workou
   return { ...rest, distance_km: rest.distance_km === null ? null : Number(rest.distance_km), exercises: toExercises(workout_exercises) };
 }
 
+// Les amis voient aussi certaines séances (RLS) : on filtre toujours par utilisateur.
 export async function listWorkouts(
   supabase: Supabase,
-  opts: { since?: Date; category?: "muscu" | "cardio"; limit?: number } = {},
+  opts: { userId: string; since?: Date; category?: "muscu" | "cardio"; limit?: number },
 ): Promise<WorkoutSummary[]> {
-  let q = supabase.from("workouts").select(SUMMARY).order("performed_at", { ascending: false }).limit(opts.limit ?? 500);
+  let q = supabase
+    .from("workouts")
+    .select(SUMMARY)
+    .eq("user_id", opts.userId)
+    .order("performed_at", { ascending: false })
+    .limit(opts.limit ?? 500);
   if (opts.since) q = q.gte("performed_at", opts.since.toISOString());
   if (opts.category) q = q.eq("category", opts.category);
   const { data } = await q;
@@ -44,10 +50,14 @@ export async function listWorkouts(
 }
 
 /** Séances muscu récentes avec exercices (pour l'historique par exercice et les volumes). */
-export async function recentMuscu(supabase: Supabase, opts: { before?: string; since?: Date; limit?: number } = {}) {
+export async function recentMuscu(
+  supabase: Supabase,
+  opts: { userId: string; before?: string; since?: Date; limit?: number },
+) {
   let q = supabase
     .from("workouts")
     .select(`id, title, performed_at, duration_min, workout_exercises(name, position, exercise_sets(reps, weight_kg, position))`)
+    .eq("user_id", opts.userId)
     .eq("category", "muscu")
     .order("performed_at", { ascending: false })
     .limit(opts.limit ?? 60);
@@ -78,6 +88,6 @@ export function lastSetsByExercise(workouts: { exercises: ExerciseRow[] }[]): Ma
 /** Comparaison exercice par exercice avec les séances précédentes (bilan de séance). */
 export async function workoutReport(supabase: Supabase, w: WorkoutDetail) {
   if (w.category !== "muscu") return [];
-  const previous = await recentMuscu(supabase, { before: w.performed_at, limit: 60 });
+  const previous = await recentMuscu(supabase, { userId: w.user_id, before: w.performed_at, limit: 60 });
   return compareWorkout(w.exercises, lastSetsByExercise(previous));
 }

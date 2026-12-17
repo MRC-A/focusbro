@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { BackButton } from "@/components/BackButton";
-import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { createClient, getUser } from "@/lib/supabase/server";
 import { lastSetsByExercise, recentMuscu } from "@/lib/workouts/queries";
 import { MuscuLogger } from "./MuscuLogger";
 
 export default async function NewMuscuPage({ searchParams }: { searchParams: Promise<{ depuis?: string }> }) {
   const { depuis } = await searchParams;
   const supabase = await createClient();
-  const recent = await recentMuscu(supabase, { limit: 80 });
+  const user = await getUser();
+  if (!user) redirect("/login");
+  const recent = await recentMuscu(supabase, { userId: user.id, limit: 80 });
 
   const lastSets = Object.fromEntries(lastSetsByExercise(recent));
   const knownExercises = [...new Map(recent.flatMap((w) => w.exercises.map((e) => [e.name.toLowerCase(), e.name]))).values()];

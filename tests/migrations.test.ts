@@ -119,3 +119,122 @@ describe("migration de rattrapage", () => {
     ).rejects.toThrow();
   });
 });
+
+describe("amis", () => {
+  const TOM = "33333333-3333-3333-3333-333333333333";
+  const q = <T,>(user: string, sql: string, params: unknown[] = []) =>
+    as(user, async () => (await db.query<T>(sql, params)).rows);
+
+  beforeAll(async () => {
+    await db.exec(`
+      insert into auth.users (id, email) values ('${TOM}', 'tom@example.com');
+      update public.profiles set username = 'sarah' where id = '${SARAH}';
+      update public.profiles set username = 'tom' where id = '${TOM}';
+    `);
+  });
+
+  it("garde les séances privées tant qu'on n'est pas amis", async () => {
+    expect(await q(SARAH, `select id from public.workouts`)).toHaveLength(0);
+    expect(await q<{ id: string }>(SARAH, `select id from public.profiles`)).toEqual([{ id: SARAH }]);
+  });
+
+  it("devient ami via une invitation", async () => {
+    const [{ code }] = await q<{ code: string }>(ALEX, `insert into public.invites default values returning code`);
+    expect(code).toMatch(/^[a-f0-9]{12}$/);
+    const [{ inviter }] = await q<{ inviter: string }>(SARAH, `select public.accept_invite($1) as inviter`, [code]);
+    expect(inviter).toBe(ALEX);
+    const [{ ok }] = await q<{ ok: boolean }>(SARAH, `select public.are_friends($1, $2) as ok`, [ALEX, SARAH]);
+    expect(ok).toBe(true);
+  });
+
+  it("refuse une invitation inconnue", async () => {
+    await expect(q(TOM, `select public.accept_invite('nope')`)).rejects.toThrow(/invitation invalide/);
+  });
+
+  it("montre aux amis les séances partagées, jamais les privées", async () => {
+    // Alex a une séance muscu (amis par défaut) et une sortie Strava (privée par défaut).
+    const seen = await q<{ source: string; visibility: string }>(
+      SARAH,
+      `select source, visibility from public.workouts order by source`,
+    );
+    expect(seen).toEqual([{ source: "manuel", visibility: "amis" }]);
+    const sets = await q(SARAH, `select * from public.exercise_sets`);
+    expect(sets).toHaveLength(3);
+    // Le profil d'Alex (taille, poids) reste privé ; seul son nom passe par friends_list.
+    expect(await q(SARAH, `select id from public.profiles where id = $1`, [ALEX])).toHaveLength(0);
+    const friends = await q<{ friend_id: string; status: string }>(SARAH, `select friend_id, status from public.friends_list()`);
+    expect(friends).toEqual([{ friend_id: ALEX, status: "acceptee" }]);
+    // Sarah ne peut ni modifier ni supprimer la séance d'Alex.
+    await q(SARAH, `delete from public.workouts`);
+    expect(await q(ALEX, `select id from public.workouts`)).toHaveLength(2);
+  });
+
+  it("respecte la visibilité choisie et le réglage du profil", async () => {
+    await q(ALEX, `update public.profiles set default_visibility = 'prive' where id = $1`, [ALEX]);
+    const [{ id }] = await q<{ id: string }>(ALEX, `select public.save_workout($1) as id`, [
+      JSON.stringify({ ...muscu, title: "Dos" }),
+    ]);
+    const [{ visibility }] = await q<{ visibility: string }>(ALEX, `select visibility from public.workouts where id = $1`, [id]);
+    expect(visibility).toBe("prive");
+    await q(ALEX, `select public.save_workout($1)`, [
+      JSON.stringify({ category: "cardio", cardio_type: "padel", source: "strava", external_id: "9", visibility: "amis" }),
+    ]);
+    await q(ALEX, `update public.profiles set default_visibility = 'amis' where id = $1`, [ALEX]);
+    const seen = await q<{ title: string; cardio_type: string | null }>(SARAH, `select title, cardio_type from public.workouts order by title`);
+    expect(seen.map((r) => r.cardio_type ?? r.title)).toEqual(["padel", "Pecs"]);
+  });
+
+  it("garde la visibilité d'une sortie réimportée", async () => {
+    await q(ALEX, `select public.save_workout($1)`, [
+      JSON.stringify({ category: "cardio", cardio_type: "padel", source: "strava", external_id: "9", distance_km: 1 }),
+    ]);
+    const [{ visibility }] = await q<{ visibility: string }>(ALEX, `select visibility from public.workouts where external_id = '9'`);
+    expect(visibility).toBe("amis");
+  });
+
+  it("gère les bravos sur les séances visibles uniquement", async () => {
+    const [pecs] = await q<{ id: string }>(SARAH, `select id from public.workouts where title = 'Pecs'`);
+    await q(SARAH, `insert into public.kudos (workout_id) values ($1)`, [pecs.id]);
+    const [dos] = await q<{ id: string }>(ALEX, `select id from public.workouts where title = 'Dos'`);
+    await expect(q(SARAH, `insert into public.kudos (workout_id) values ($1)`, [dos.id])).rejects.toThrow();
+    expect(await q(ALEX, `select * from public.kudos where workout_id = $1`, [pecs.id])).toHaveLength(1);
+    expect(await q(TOM, `select * from public.kudos`)).toHaveLength(0);
+  });
+
+  it("passe par une demande à accepter quand on ajoute par pseudo", async () => {
+    const [{ status }] = await q<{ status: string }>(TOM, `select public.request_friend('Sarah') as status`);
+    expect(status).toBe("en_attente");
+    const pending = await q<{ username: string; requested_by_me: boolean }>(
+      SARAH,
+      `select username, requested_by_me from public.friends_list() where status = 'en_attente'`,
+    );
+    expect(pending).toEqual([{ username: "tom", requested_by_me: false }]);
+    await q(TOM, `select public.respond_friend($1, true)`, [SARAH]); // Tom ne peut pas accepter sa propre demande
+    const [{ ok }] = await q<{ ok: boolean }>(TOM, `select public.are_friends($1, $2) as ok`, [TOM, SARAH]);
+    expect(ok).toBe(false);
+    await q(SARAH, `select public.respond_friend($1, true)`, [TOM]);
+    const [{ ok: ok2 }] = await q<{ ok: boolean }>(TOM, `select public.are_friends($1, $2) as ok`, [TOM, SARAH]);
+    expect(ok2).toBe(true);
+    await expect(q(TOM, `select public.request_friend('inconnu')`)).rejects.toThrow(/pseudo introuvable/);
+  });
+
+  it("classe la régularité de la semaine entre amis", async () => {
+    const board = await q<{ user_id: string; sessions: number; is_me: boolean }>(
+      SARAH,
+      `select user_id, sessions::int, is_me from public.weekly_board(now() - interval '1 day')`,
+    );
+    expect(board.map((r) => [r.user_id, r.sessions, r.is_me])).toEqual([
+      [ALEX, 4, false],
+      [SARAH, 0, true],
+      [TOM, 0, false],
+    ]);
+    // Tom n'est pas ami avec Alex : il ne le voit pas.
+    const tom = await q<{ user_id: string }>(TOM, `select user_id from public.weekly_board(now() - interval '1 day')`);
+    expect(tom.map((r) => r.user_id).sort()).toEqual([SARAH, TOM]);
+  });
+
+  it("retire un ami", async () => {
+    await q(SARAH, `delete from public.friendships where user_a = $1 and user_b = $2`, [ALEX, SARAH]);
+    expect(await q(SARAH, `select id from public.workouts`)).toHaveLength(0);
+  });
+});

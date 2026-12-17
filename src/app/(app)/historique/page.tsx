@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { CATEGORY_TABS, Tabs, parseCategory } from "@/components/Tabs";
 import { WorkoutList } from "@/components/WorkoutList";
-import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { createClient, getUser } from "@/lib/supabase/server";
 import { listWorkouts } from "@/lib/workouts/queries";
 import type { WorkoutSummary } from "@/lib/workouts/types";
 
@@ -10,7 +11,9 @@ const monthFmt = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeri
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   const category = parseCategory((await searchParams).type);
   const supabase = await createClient();
-  const workouts = await listWorkouts(supabase, { category: category === "tout" ? undefined : category, limit: 300 });
+  const user = await getUser();
+  if (!user) redirect("/login");
+  const workouts = await listWorkouts(supabase, { userId: user.id, category: category === "tout" ? undefined : category, limit: 300 });
 
   const groups = new Map<string, WorkoutSummary[]>();
   for (const w of workouts) {
