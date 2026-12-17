@@ -30,10 +30,15 @@ async function handle(request: Request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || !data.user) return unauthorized(request);
+  // Vérifie la signature du jeton (clés publiques JWKS de Supabase) et son émetteur.
+  const { data, error } = await supabase.auth.getClaims(token);
+  const claims = data?.claims;
+  if (error || !claims?.sub || claims.iss !== `${supabaseUrl}/auth/v1`) {
+    console.error("mcp: jeton refusé", error?.message ?? `iss=${claims?.iss} sub=${claims?.sub}`);
+    return unauthorized(request);
+  }
 
-  const server = createMcpServer({ supabase, userId: data.user.id, appUrl: publicOrigin(request) });
+  const server = createMcpServer({ supabase, userId: claims.sub, appUrl: publicOrigin(request) });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined, // sans état : une requête = un serveur
     enableJsonResponse: true,

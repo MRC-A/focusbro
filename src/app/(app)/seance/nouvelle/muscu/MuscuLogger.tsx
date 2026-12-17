@@ -18,7 +18,7 @@ type Draft = {
   rpe: number | null;
 };
 
-const DRAFT_KEY = "discipline:brouillon-muscu";
+const DRAFT_KEY = "focusbro:brouillon-muscu";
 const REST_SECONDS = 90;
 
 const fmtKg = (n: number | null) => (n === null ? "" : String(n).replace(".", ","));

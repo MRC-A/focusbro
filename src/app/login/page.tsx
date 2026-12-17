@@ -5,7 +5,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-8 px-5">
       <div>
-        <h1 className="font-display text-4xl font-bold tracking-tight">Discipline</h1>
+        <h1 className="font-display text-4xl font-bold tracking-tight">FocusBro</h1>
         <p className="mt-2 text-muted">La régularité avant tout. Muscu, cardio, et tes amis pour te tenir.</p>
       </div>
       {error && (
