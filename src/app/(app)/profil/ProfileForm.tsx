@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { saveProfile, type ProfileState } from "./actions";
 
 type Profile = {
@@ -16,7 +16,44 @@ const input =
   "h-12 w-full rounded-xl border border-line bg-bg px-4 text-ink placeholder:text-faint focus:border-accent focus:outline-none";
 
 export function ProfileForm({ profile }: { profile: Profile }) {
-  const [state, action, pending] = useActionState<ProfileState, FormData>(saveProfile, { status: "idle" });
+  // Profil déjà rempli : vue en lecture ; on passe en modification sur demande.
+  const [editing, setEditing] = useState(!profile.username);
+  const [state, action, pending] = useActionState<ProfileState, FormData>(async (prev, formData) => {
+    const result = await saveProfile(prev, formData);
+    if (result.status === "saved") setEditing(false);
+    return result;
+  }, { status: "idle" });
+
+  if (!editing) {
+    const rows: [string, string][] = [
+      ["Prénom", profile.display_name || "—"],
+      ["Pseudo", profile.username ? `@${profile.username}` : "—"],
+      ["Taille", profile.height_cm ? `${profile.height_cm} cm` : "—"],
+      ["Poids", profile.weight_kg ? `${String(profile.weight_kg).replace(".", ",")} kg` : "—"],
+      ["Objectif", `${profile.weekly_goal} séance${profile.weekly_goal > 1 ? "s" : ""} par semaine`],
+      ["Nouvelles séances", profile.default_visibility === "amis" ? "Visibles par mes amis" : "Privées"],
+    ];
+    return (
+      <section aria-label="Mon profil" className="flex flex-col gap-4 rounded-[20px] border border-line bg-surface p-[18px]">
+        {state.status === "saved" && (
+          <p role="status" className="text-sm text-good">
+            Profil enregistré.
+          </p>
+        )}
+        <dl className="flex flex-col divide-y divide-line">
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+              <dt className="text-muted">{label}</dt>
+              <dd className="text-right font-medium">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <button type="button" onClick={() => setEditing(true)} className="h-12 rounded-xl border border-line font-semibold">
+          Modifier
+        </button>
+      </section>
+    );
+  }
 
   return (
     <form action={action} className="flex flex-col gap-4 rounded-[20px] border border-line bg-surface p-[18px]">
@@ -54,11 +91,18 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       <p className="-mt-2 text-xs text-faint">
         Modifiable séance par séance. Les sorties importées de Strava restent privées sauf si tu demandes à Claude de les partager.
       </p>
-      <button type="submit" disabled={pending} className="h-12 rounded-xl bg-accent font-semibold text-bg disabled:opacity-60">
-        {pending ? "Enregistrement…" : "Enregistrer"}
-      </button>
+      <div className="flex gap-2">
+        {profile.username && (
+          <button type="button" onClick={() => setEditing(false)} className="h-12 flex-1 rounded-xl border border-line text-muted">
+            Annuler
+          </button>
+        )}
+        <button type="submit" disabled={pending} className="h-12 flex-[2] rounded-xl bg-accent font-semibold text-bg disabled:opacity-60">
+          {pending ? "Enregistrement…" : "Enregistrer"}
+        </button>
+      </div>
       <p role="status" className={`text-sm ${state.status === "error" ? "text-warn" : "text-accent"}`}>
-        {state.status === "saved" ? "Profil enregistré." : state.message}
+        {state.status === "error" ? state.message : null}
       </p>
     </form>
   );

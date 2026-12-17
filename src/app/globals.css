@@ -12,11 +12,16 @@
   --color-ink: #f2f2f2;
   --color-muted: #b5b5bb;
   --color-faint: #8a8a90;
-  --color-accent: #c6ff00;
-  --color-accent-soft: #e2ff80;
+  --color-accent: #ff3b3b;
+  --color-accent-soft: #ff8a8a;
   --color-cardio: #4da3ff;
   --color-warn: #ff9f43;
-  --color-accent-dim: #1c2210;
+  --color-accent-dim: #2a1111;
+  /* Progrès : vert, pour ne pas le confondre avec le rouge de la marque. */
+  --color-good: #3ddc84;
+  /* Calendrier d'activité */
+  --color-padel: #ffd23f;
+  --color-other: #a970ff;
 }
 
 html {
