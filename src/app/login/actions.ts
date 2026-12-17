@@ -1,14 +1,37 @@
 "use server";
 
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
-export type LoginState = { status: "idle" | "sent" | "error"; message?: string };
+export type LoginState = {
+  step: "email" | "code";
+  email?: string;
+  error?: string;
+};
 
-export async function sendMagicLink(_prev: LoginState, formData: FormData): Promise<LoginState> {
-  const email = z.email().safeParse(formData.get("email"));
-  if (!email.success) return { status: "error", message: "Adresse email invalide." };
+/** Messages lisibles pour les erreurs Supabase les plus courantes. */
+function explain(code: string | undefined): string {
+  switch (code) {
+    case "over_email_send_rate_limit":
+    case "over_request_rate_limit":
+      return "Trop d'emails envoyés récemment. Attends quelques minutes avant de réessayer.";
+    case "signup_disabled":
+    case "otp_disabled":
+      return "Les inscriptions par email sont désactivées dans Supabase (Authentication > Sign In / Providers > Email).";
+    case "otp_expired":
+      return "Code expiré ou incorrect. Vérifie le dernier email reçu ou renvoie un code.";
+    case "email_address_invalid":
+      return "Cette adresse email est refusée.";
+    default:
+      return `Envoi impossible${code ? ` (${code})` : ""}. Réessaie dans une minute.`;
+  }
+}
+
+export async function sendCode(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  const email = z.email().safeParse(String(formData.get("email") ?? "").trim());
+  if (!email.success) return { step: "email", error: "Adresse email invalide." };
 
   const origin = (await headers()).get("origin") ?? "";
   const supabase = await createClient();
@@ -17,6 +40,23 @@ export async function sendMagicLink(_prev: LoginState, formData: FormData): Prom
     options: { emailRedirectTo: `${origin}/auth/callback` },
   });
 
-  if (error) return { status: "error", message: "Envoi impossible pour le moment. Réessaie dans une minute." };
-  return { status: "sent", message: email.data };
+  if (error) {
+    console.error("signInWithOtp", error.status, error.code, error.message);
+    return { step: "email", email: email.data, error: explain(error.code) };
+  }
+  return { step: "code", email: email.data };
+}
+
+export async function verifyCode(prev: LoginState, formData: FormData): Promise<LoginState> {
+  const email = prev.email ?? "";
+  const token = String(formData.get("code") ?? "").replace(/\s/g, "");
+  if (!/^\d{6,8}$/.test(token)) return { ...prev, error: "Le code contient 6 à 8 chiffres." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+  if (error) {
+    console.error("verifyOtp", error.status, error.code, error.message);
+    return { ...prev, error: explain(error.code === "otp_expired" ? "otp_expired" : error.code) };
+  }
+  redirect("/");
 }

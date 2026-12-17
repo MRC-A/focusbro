@@ -7,7 +7,7 @@ Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via 
 
 - Next.js 16 (App Router) + React 19 + TypeScript
 - Tailwind CSS 4
-- Supabase : Postgres, comptes (lien magique par email), règles d'accès par utilisateur (RLS)
+- Supabase : Postgres, comptes (code ou lien par email), règles d'accès par utilisateur (RLS)
 - Vercel pour l'hébergement
 - Vitest + PGlite pour tester le schéma SQL sans Supabase
 
@@ -28,7 +28,13 @@ Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via 
 3. **Authentication > URL Configuration** :
    - *Site URL* : l'URL de production Vercel (ex. `https://discipline.vercel.app`)
    - *Redirect URLs* : `http://localhost:3000/auth/callback` et `https://<ton-domaine>/auth/callback`
-4. **Project Settings > API** : récupère l'URL du projet et la clé *publishable*.
+4. **Authentication > Emails > Magic Link** : ajoute le code dans le modèle d'email pour pouvoir se connecter depuis un autre appareil, par exemple :
+   ```html
+   <h2>Ton code Discipline</h2>
+   <p style="font-size:28px;letter-spacing:4px"><b>{{ .Token }}</b></p>
+   <p>Ou <a href="{{ .ConfirmationURL }}">connecte-toi directement</a> sur cet appareil.</p>
+   ```
+5. **Project Settings > API** : récupère l'URL du projet et la clé *publishable*.
 
 ### 2. Variables d'environnement
 
