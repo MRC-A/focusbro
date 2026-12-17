@@ -10,7 +10,7 @@ export default async function ProfilePage() {
   if (!auth?.claims) redirect("/login");
   const user = { id: auth.claims.sub, email: auth.claims.email as string | undefined };
 
-  const columns = "display_name, username, height_cm, weight_kg, weekly_goal, default_visibility";
+  const columns = "display_name, username, height_cm, weight_kg, weekly_goal";
   let { data: profile, error } = await supabase.from("profiles").select(columns).eq("id", user.id).maybeSingle();
 
   // Profil absent (compte créé avant la migration) : on le crée.

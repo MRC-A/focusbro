@@ -6,7 +6,6 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 type WorkoutCategory = "muscu" | "cardio";
 type CardioType = "course" | "padel" | "foot" | "velo" | "natation" | "marche" | "randonnee" | "autre";
 type WorkoutSource = "manuel" | "claude" | "strava";
-type WorkoutVisibility = "amis" | "prive";
 type FriendshipStatus = "en_attente" | "acceptee";
 
 export type Database = {
@@ -20,7 +19,6 @@ export type Database = {
           height_cm: number | null;
           weight_kg: number | null;
           weekly_goal: number;
-          default_visibility: WorkoutVisibility;
           created_at: string;
           updated_at: string;
         };
@@ -31,7 +29,6 @@ export type Database = {
           height_cm?: number | null;
           weight_kg?: number | null;
           weekly_goal?: number;
-          default_visibility?: WorkoutVisibility;
         };
         Update: {
           display_name?: string;
@@ -39,7 +36,6 @@ export type Database = {
           height_cm?: number | null;
           weight_kg?: number | null;
           weekly_goal?: number;
-          default_visibility?: WorkoutVisibility;
         };
         Relationships: [];
       };
@@ -59,7 +55,6 @@ export type Database = {
           notes: string;
           source: WorkoutSource;
           external_id: string | null;
-          visibility: WorkoutVisibility;
           created_at: string;
           updated_at: string;
         };
@@ -178,7 +173,6 @@ export type Database = {
       workout_category: WorkoutCategory;
       cardio_type: CardioType;
       workout_source: WorkoutSource;
-      workout_visibility: WorkoutVisibility;
       friendship_status: FriendshipStatus;
     };
     CompositeTypes: { [_ in never]: never };

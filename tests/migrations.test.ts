@@ -133,7 +133,7 @@ describe("amis", () => {
     `);
   });
 
-  it("garde les séances privées tant qu'on n'est pas amis", async () => {
+  it("ne montre rien tant qu'on n'est pas amis", async () => {
     expect(await q(SARAH, `select id from public.workouts`)).toHaveLength(0);
     expect(await q<{ id: string }>(SARAH, `select id from public.profiles`)).toEqual([{ id: SARAH }]);
   });
@@ -151,15 +151,14 @@ describe("amis", () => {
     await expect(q(TOM, `select public.accept_invite('nope')`)).rejects.toThrow(/invitation invalide/);
   });
 
-  it("montre aux amis les séances partagées, jamais les privées", async () => {
-    // Alex a une séance muscu (amis par défaut) et une sortie Strava (privée par défaut).
-    const seen = await q<{ source: string; visibility: string }>(
-      SARAH,
-      `select source, visibility from public.workouts order by source`,
-    );
-    expect(seen).toEqual([{ source: "manuel", visibility: "amis" }]);
+  it("montre aux amis toutes les séances, en lecture seule", async () => {
+    // Alex a une séance muscu et une sortie Strava.
+    const seen = await q<{ source: string }>(SARAH, `select source from public.workouts order by source`);
+    expect(seen).toEqual([{ source: "manuel" }, { source: "strava" }]);
     const sets = await q(SARAH, `select * from public.exercise_sets`);
     expect(sets).toHaveLength(3);
+    const columns = await db.query(`select 1 from information_schema.columns where column_name in ('visibility', 'default_visibility')`);
+    expect(columns.rows).toHaveLength(0);
     // Le profil d'Alex (taille, poids) reste privé ; seul son nom passe par friends_list.
     expect(await q(SARAH, `select id from public.profiles where id = $1`, [ALEX])).toHaveLength(0);
     const friends = await q<{ friend_id: string; status: string }>(SARAH, `select friend_id, status from public.friends_list()`);
@@ -169,34 +168,21 @@ describe("amis", () => {
     expect(await q(ALEX, `select id from public.workouts`)).toHaveLength(2);
   });
 
-  it("respecte la visibilité choisie et le réglage du profil", async () => {
-    await q(ALEX, `update public.profiles set default_visibility = 'prive' where id = $1`, [ALEX]);
-    const [{ id }] = await q<{ id: string }>(ALEX, `select public.save_workout($1) as id`, [
-      JSON.stringify({ ...muscu, title: "Dos" }),
-    ]);
-    const [{ visibility }] = await q<{ visibility: string }>(ALEX, `select visibility from public.workouts where id = $1`, [id]);
-    expect(visibility).toBe("prive");
+  it("partage aussi les nouvelles séances", async () => {
+    await q(ALEX, `select public.save_workout($1)`, [JSON.stringify({ ...muscu, title: "Dos" })]);
     await q(ALEX, `select public.save_workout($1)`, [
-      JSON.stringify({ category: "cardio", cardio_type: "padel", source: "strava", external_id: "9", visibility: "amis" }),
+      JSON.stringify({ category: "cardio", cardio_type: "padel", source: "strava", external_id: "9" }),
     ]);
-    await q(ALEX, `update public.profiles set default_visibility = 'amis' where id = $1`, [ALEX]);
-    const seen = await q<{ title: string; cardio_type: string | null }>(SARAH, `select title, cardio_type from public.workouts order by title`);
-    expect(seen.map((r) => r.cardio_type ?? r.title)).toEqual(["padel", "Pecs"]);
-  });
-
-  it("garde la visibilité d'une sortie réimportée", async () => {
-    await q(ALEX, `select public.save_workout($1)`, [
-      JSON.stringify({ category: "cardio", cardio_type: "padel", source: "strava", external_id: "9", distance_km: 1 }),
-    ]);
-    const [{ visibility }] = await q<{ visibility: string }>(ALEX, `select visibility from public.workouts where external_id = '9'`);
-    expect(visibility).toBe("amis");
+    const seen = await q<{ title: string; cardio_type: string | null }>(SARAH, `select title, cardio_type from public.workouts`);
+    expect(seen.map((r) => r.cardio_type ?? r.title).sort()).toEqual(["Dos", "Pecs", "course", "padel"]);
   });
 
   it("gère les bravos sur les séances visibles uniquement", async () => {
     const [pecs] = await q<{ id: string }>(SARAH, `select id from public.workouts where title = 'Pecs'`);
     await q(SARAH, `insert into public.kudos (workout_id) values ($1)`, [pecs.id]);
     const [dos] = await q<{ id: string }>(ALEX, `select id from public.workouts where title = 'Dos'`);
-    await expect(q(SARAH, `insert into public.kudos (workout_id) values ($1)`, [dos.id])).rejects.toThrow();
+    // Tom n'est pas ami avec Alex : pas de bravo possible.
+    await expect(q(TOM, `insert into public.kudos (workout_id) values ($1)`, [dos.id])).rejects.toThrow();
     expect(await q(ALEX, `select * from public.kudos where workout_id = $1`, [pecs.id])).toHaveLength(1);
     expect(await q(TOM, `select * from public.kudos`)).toHaveLength(0);
   });

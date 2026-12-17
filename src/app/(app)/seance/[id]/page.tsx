@@ -10,7 +10,7 @@ import { getWorkout, workoutReport } from "@/lib/workouts/queries";
 import { CARDIO_LABELS } from "@/lib/workouts/schema";
 import { KudosButton } from "@/components/KudosButton";
 import { friendsList, kudosFor, nameOf } from "@/lib/friends/queries";
-import { deleteWorkout, setVisibility } from "../actions";
+import { deleteWorkout } from "../actions";
 
 const VERDICT: Record<Verdict, { label: string; className: string }> = {
   progres: { label: "Progrès", className: "text-good" },
@@ -144,26 +144,9 @@ export default async function WorkoutPage({
       )}
 
       {mine ? (
-        <section aria-label="Partage" className="flex flex-col gap-2 rounded-[18px] border border-line bg-surface p-4">
-          <form action={setVisibility} className="flex items-center gap-3">
-            <input type="hidden" name="id" value={w.id} />
-            <input type="hidden" name="visibility" value={w.visibility === "amis" ? "prive" : "amis"} />
-            <div className="flex-1 text-sm">
-              <p className="font-medium">{w.visibility === "amis" ? "Visible par tes amis" : "Privée"}</p>
-              <p className="text-xs text-faint">
-                {w.visibility === "amis" ? "Elle apparaît dans leur fil." : "Seul le nombre de séances compte dans le classement."}
-              </p>
-            </div>
-            <button type="submit" className="h-11 shrink-0 rounded-xl border border-line px-3 text-sm">
-              {w.visibility === "amis" ? "Rendre privée" : "Partager"}
-            </button>
-          </form>
-          {kudos.length > 0 && (
-            <p className="text-sm text-accent">
-              Bravo de {kudos.map((id) => nameOf(friends, id)).join(", ")}
-            </p>
-          )}
-        </section>
+        kudos.length > 0 && (
+          <p className="text-center text-sm text-accent">Bravo de {kudos.map((id) => nameOf(friends, id)).join(", ")}</p>
+        )
       ) : (
         <div className="flex items-center justify-center gap-3">
           <KudosButton workoutId={w.id} count={kudos.length} active={kudos.includes(userId)} />

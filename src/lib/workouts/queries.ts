@@ -7,7 +7,7 @@ import type { ExerciseRow, SetRow, WorkoutDetail, WorkoutSummary } from "./types
 export type Supabase = SupabaseClient<Database>;
 
 const SUMMARY = "id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe";
-const DETAIL = `${SUMMARY}, user_id, visibility, elevation_m, avg_hr, notes, source,
+const DETAIL = `${SUMMARY}, user_id, elevation_m, avg_hr, notes, source,
   workout_exercises(name, position, exercise_sets(reps, weight_kg, position))`;
 
 type RawExercise = { name: string; position: number; exercise_sets: (SetRow & { position: number })[] };

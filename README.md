@@ -20,9 +20,7 @@ Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via 
 
 ### Amis et confidentialité
 
-- Une séance est **visible par tes amis** ou **privée** (réglage par défaut dans le profil, modifiable séance par séance).
-- Les sorties importées de Strava sont **privées par défaut** (conditions de l'API Strava) ; Claude ne les partage que si tu le demandes.
-- Le classement de la semaine compte toutes les séances, même privées : seul le nombre est partagé.
+- Toutes tes séances sont visibles par tes amis (et seulement par eux).
 - Tes amis voient ton prénom et ton pseudo, jamais ta taille ni ton poids.
 
 ## Mise en route
@@ -33,7 +31,7 @@ Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via 
 2. **SQL Editor** : exécute, dans l'ordre, chaque fichier de `supabase/migrations/`.
    (Ou, avec la CLI : `supabase link` puis `supabase db push`.)
 3. **Authentication > URL Configuration** :
-   - *Site URL* : l'URL de production Vercel (ex. `https://focusbro-woad.vercel.app`)
+   - *Site URL* : l'URL de production Vercel (ex. `https://focusbro-app.vercel.app`)
    - *Redirect URLs* : `http://localhost:3000/auth/callback` et `https://<ton-domaine>/auth/callback`
 4. **Authentication > Emails > Magic Link** : ajoute le code dans le modèle d'email pour pouvoir se connecter depuis un autre appareil, par exemple :
    ```html

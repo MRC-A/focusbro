@@ -9,7 +9,6 @@ type Profile = {
   height_cm: number | null;
   weight_kg: number | null;
   weekly_goal: number;
-  default_visibility: "amis" | "prive";
 };
 
 const input =
@@ -31,7 +30,6 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       ["Taille", profile.height_cm ? `${profile.height_cm} cm` : "—"],
       ["Poids", profile.weight_kg ? `${String(profile.weight_kg).replace(".", ",")} kg` : "—"],
       ["Objectif", `${profile.weekly_goal} séance${profile.weekly_goal > 1 ? "s" : ""} par semaine`],
-      ["Nouvelles séances", profile.default_visibility === "amis" ? "Visibles par mes amis" : "Privées"],
     ];
     return (
       <section aria-label="Mon profil" className="flex flex-col gap-4 rounded-[20px] border border-line bg-surface p-[18px]">
@@ -82,15 +80,6 @@ export function ProfileForm({ profile }: { profile: Profile }) {
           className={input}
         />
       </Field>
-      <Field label="Mes nouvelles séances sont" id="default_visibility">
-        <select id="default_visibility" name="default_visibility" defaultValue={profile.default_visibility} className={input}>
-          <option value="amis">Visibles par mes amis</option>
-          <option value="prive">Privées</option>
-        </select>
-      </Field>
-      <p className="-mt-2 text-xs text-faint">
-        Modifiable séance par séance. Les sorties importées de Strava restent privées sauf si tu demandes à Claude de les partager.
-      </p>
       <div className="flex gap-2">
         {profile.username && (
           <button type="button" onClick={() => setEditing(false)} className="h-12 flex-1 rounded-xl border border-line text-muted">

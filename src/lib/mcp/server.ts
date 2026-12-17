@@ -28,7 +28,6 @@ function summarize(w: WorkoutDetail) {
     rpe: w.rpe,
     notes: w.notes || undefined,
     source: w.source,
-    visibilite: w.visibility,
   };
   if (w.category === "cardio") {
     return {
@@ -69,10 +68,6 @@ const setShape = z.object({
   reps: z.number().int().min(0).max(500).describe("Répétitions"),
   kg: z.number().min(0).max(1000).nullish().describe("Charge totale en kg ; vide ou null = poids du corps"),
 });
-
-const VISIBILITY = z
-  .enum(["amis", "prive"])
-  .describe("amis = visible par ses amis dans FocusBro, prive = visible par lui seul. Absent : son réglage par défaut.");
 
 const CARDIO_HELP =
   "course (Run, TrailRun, VirtualRun), velo (Ride, VirtualRide, MountainBikeRide), padel (Padel), foot (Soccer), " +
@@ -220,7 +215,6 @@ export function createMcpServer(ctx: Ctx) {
         fc_moy: z.number().int().min(30).max(250).optional(),
         rpe: z.number().int().min(1).max(10).optional().describe("Intensité ressentie de 1 à 10"),
         notes: z.string().max(4000).optional(),
-        visibilite: VISIBILITY.optional(),
         exercices: z
           .array(z.object({ nom: z.string().min(1).max(80), series: z.array(setShape).min(1).max(50) }))
           .max(30)
@@ -239,7 +233,6 @@ export function createMcpServer(ctx: Ctx) {
         avg_hr: a.fc_moy,
         rpe: a.rpe,
         notes: a.notes,
-        visibility: a.visibilite,
         source: "claude",
         exercises: a.exercices?.map((e) => ({ name: e.nom, sets: e.series.map((s) => ({ reps: s.reps, weight_kg: s.kg ?? null })) })) ?? [],
       });
@@ -276,12 +269,9 @@ export function createMcpServer(ctx: Ctx) {
           )
           .min(1)
           .max(50),
-        visibilite: VISIBILITY.optional().describe(
-          "Absent : les sorties restent privées (et une sortie déjà importée garde sa visibilité). « amis » seulement si l'utilisateur le demande.",
-        ),
       },
     },
-    async ({ sorties, visibilite }) => {
+    async ({ sorties }) => {
       const ids = sorties.map((s) => s.strava_id);
       const { data: existing } = await ctx.supabase
         .from("workouts")
@@ -300,7 +290,6 @@ export function createMcpServer(ctx: Ctx) {
           distance_km: s.distance_km,
           source: "strava" as const,
           external_id: s.strava_id,
-          visibility: visibilite,
         };
         const parsed = workoutInputSchema.safeParse(payload);
         if (!parsed.success) {

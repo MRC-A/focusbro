@@ -34,8 +34,6 @@ const common = {
   notes: z.string().max(4000).optional(),
   source: z.enum(["manuel", "claude", "strava"]).optional(),
   external_id: z.string().max(100).nullish(),
-  /** Absent : réglage du profil (et privé pour Strava). */
-  visibility: z.enum(["amis", "prive"]).optional(),
 };
 
 /** Séance telle qu'elle est envoyée à `save_workout` (formulaire ou Claude). */
