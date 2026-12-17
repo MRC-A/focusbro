@@ -1,0 +1,71 @@
+import type { CardioType } from "./schema";
+
+/** Couleur d'une case : muscu, course, padel, ou autre cardio. */
+export type DayKind = "muscu" | "course" | "padel" | "autre";
+
+export const KIND_LABELS: Record<DayKind, string> = {
+  muscu: "Muscu",
+  course: "Course",
+  padel: "Padel",
+  autre: "Autre cardio",
+};
+
+export const PERIODS = [1, 3, 6, 12] as const;
+export type PeriodMonths = (typeof PERIODS)[number];
+
+export function parsePeriod(v: string | undefined): PeriodMonths {
+  const n = Number(v);
+  return (PERIODS as readonly number[]).includes(n) ? (n as PeriodMonths) : 6;
+}
+
+type W = { performed_at: string; category: "muscu" | "cardio"; cardio_type: CardioType | null };
+
+export type CalendarMonth = {
+  year: number;
+  month: number; // 0-11
+  count: number;
+  cells: ({ day: number; kinds: DayKind[]; today: boolean; future: boolean } | null)[];
+};
+
+const parisDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" });
+
+function kindOf(w: W): DayKind {
+  if (w.category === "muscu") return "muscu";
+  return w.cardio_type === "course" || w.cardio_type === "padel" ? w.cardio_type : "autre";
+}
+
+const ORDER: DayKind[] = ["muscu", "course", "padel", "autre"];
+
+/**
+ * Les `months` derniers mois (le plus récent d'abord), jours en heure de Paris, semaines du lundi au dimanche.
+ * Les jours de repos restent vides : ils ne comptent jamais comme une séance.
+ */
+export function activityCalendar(workouts: W[], months: number, now = new Date()): CalendarMonth[] {
+  const byDay = new Map<string, Set<DayKind>>();
+  const countByMonth = new Map<string, number>();
+  for (const w of workouts) {
+    const key = parisDate.format(new Date(w.performed_at));
+    if (!byDay.has(key)) byDay.set(key, new Set());
+    byDay.get(key)!.add(kindOf(w));
+    countByMonth.set(key.slice(0, 7), (countByMonth.get(key.slice(0, 7)) ?? 0) + 1);
+  }
+
+  const today = parisDate.format(now);
+  const [ty, tm] = today.split("-").map(Number);
+  const out: CalendarMonth[] = [];
+  for (let i = 0; i < months; i++) {
+    const year = ty + Math.floor((tm - 1 - i) / 12);
+    const month = (((tm - 1 - i) % 12) + 12) % 12;
+    const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+    const offset = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
+    const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const cells: CalendarMonth["cells"] = Array.from({ length: offset }, () => null);
+    for (let d = 1; d <= days; d++) {
+      const key = `${prefix}-${String(d).padStart(2, "0")}`;
+      const set = byDay.get(key);
+      cells.push({ day: d, kinds: set ? ORDER.filter((k) => set.has(k)) : [], today: key === today, future: key > today });
+    }
+    out.push({ year, month, count: countByMonth.get(prefix) ?? 0, cells });
+  }
+  return out;
+}

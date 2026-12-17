@@ -6,16 +6,20 @@ import { startOfWeek, weekGrid } from "@/lib/workouts/week";
 import { formatDay } from "@/lib/format";
 import { streakWeeks } from "@/lib/workouts/stats";
 import { FeedList } from "@/components/FeedList";
+import { ActivityCalendar } from "@/components/ActivityCalendar";
+import { activityCalendar, parsePeriod } from "@/lib/workouts/calendar";
 import { friendsFeed, friendsList } from "@/lib/friends/queries";
 
 const DAY_LETTERS = ["L", "M", "M", "J", "V", "S", "D"];
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ periode?: string }> }) {
+  const period = parsePeriod((await searchParams).periode);
   const supabase = await createClient();
   const userId = await getUserId(supabase);
   if (!userId) redirect("/login");
 
-  const since = new Date(startOfWeek(new Date()).getTime() - 52 * 7 * 86_400_000).toISOString();
+  // 12 mois pleins pour le calendrier (et assez de semaines pour la série).
+  const since = new Date(new Date().getTime() - 380 * 86_400_000).toISOString();
   const friendsP = friendsList(supabase);
   const [{ data: profile }, { data: workouts }, friends, feed] = await Promise.all([
     supabase.from("profiles").select("display_name, username, weekly_goal").eq("id", userId).single(),
@@ -25,7 +29,7 @@ export default async function HomePage() {
       .eq("user_id", userId)
       .gte("performed_at", since)
       .order("performed_at", { ascending: false })
-      .limit(200),
+      .limit(800),
     friendsP,
     friendsFeed(supabase, { userId, friends: friendsP, days: 7, limit: 3 }),
   ]);
@@ -116,6 +120,8 @@ export default async function HomePage() {
       <Link href="/seance/nouvelle" className="flex h-[52px] items-center justify-center rounded-[14px] bg-accent text-base font-bold text-bg">
         Ajouter une séance
       </Link>
+
+      <ActivityCalendar months={activityCalendar(list, period)} period={period} />
 
       {nudges.length > 0 && (
         <section aria-label="Rappel" className="flex flex-col gap-1 rounded-[20px] border border-line bg-surface p-[18px] text-sm">

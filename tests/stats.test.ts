@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compareExercise, estimated1RM, volume } from "@/lib/workouts/compare";
+import { activityCalendar, parsePeriod } from "@/lib/workouts/calendar";
 import { monthCalendar, streakWeeks, weeklySeries } from "@/lib/workouts/stats";
 
 describe("comparaison d'exercice", () => {
@@ -77,5 +78,37 @@ describe("allure", () => {
     expect(pace(66.4, 12.4)).toBe("5:21 /km");
     expect(speed(60, 25)).toBe("25 km/h");
     expect(pace(null, 10)).toBeNull();
+  });
+});
+
+describe("activityCalendar", () => {
+  const now = new Date("2026-12-17T10:00:00+01:00");
+
+  it("liste les mois du plus récent au plus ancien, avec le total de séances", () => {
+    const cal = activityCalendar(
+      [
+        { performed_at: "2026-12-16T18:00:00+01:00", category: "muscu", cardio_type: null },
+        { performed_at: "2026-12-16T20:00:00+01:00", category: "cardio", cardio_type: "padel" },
+        { performed_at: "2026-11-30T23:30:00+01:00", category: "cardio", cardio_type: "course" },
+        { performed_at: "2025-12-31T23:30:00Z", category: "cardio", cardio_type: "velo" }, // 1er janvier à Paris
+      ],
+      14,
+      now,
+    );
+    expect(cal.map((m) => `${m.year}-${m.month + 1}:${m.count}`).slice(0, 2)).toEqual(["2026-12:2", "2026-11:1"]);
+    expect(cal[13]).toMatchObject({ year: 2025, month: 10 });
+    expect(cal[11]).toMatchObject({ year: 2026, month: 0, count: 1 });
+    // Décembre 2026 commence un mardi : une case vide devant.
+    expect(cal[0].cells[0]).toBeNull();
+    const d16 = cal[0].cells.find((c) => c?.day === 16);
+    expect(d16?.kinds).toEqual(["muscu", "padel"]);
+    expect(cal[0].cells.find((c) => c?.day === 17)).toMatchObject({ today: true, future: false });
+    expect(cal[0].cells.find((c) => c?.day === 18)).toMatchObject({ future: true });
+  });
+
+  it("prend 6 mois par défaut", () => {
+    expect(parsePeriod(undefined)).toBe(6);
+    expect(parsePeriod("12")).toBe(12);
+    expect(parsePeriod("7")).toBe(6);
   });
 });

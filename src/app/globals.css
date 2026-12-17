@@ -19,6 +19,9 @@
   --color-accent-dim: #2a1111;
   /* Progrès : vert, pour ne pas le confondre avec le rouge de la marque. */
   --color-good: #3ddc84;
+  /* Calendrier d'activité */
+  --color-padel: #ffd23f;
+  --color-other: #a970ff;
 }
 
 html {
