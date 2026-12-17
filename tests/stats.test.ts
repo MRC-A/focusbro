@@ -101,7 +101,8 @@ describe("activityCalendar", () => {
     // Décembre 2026 commence un mardi : une case vide devant.
     expect(cal[0].cells[0]).toBeNull();
     const d16 = cal[0].cells.find((c) => c?.day === 16);
-    expect(d16?.kinds).toEqual(["muscu", "padel"]);
+    expect(d16?.kinds).toEqual(["muscu", "cardio"]);
+    expect(d16?.detail).toBe("Muscu + Padel");
     expect(cal[0].cells.find((c) => c?.day === 17)).toMatchObject({ today: true, future: false });
     expect(cal[0].cells.find((c) => c?.day === 18)).toMatchObject({ future: true });
   });

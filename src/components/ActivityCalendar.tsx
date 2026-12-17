@@ -1,12 +1,7 @@
 import Link from "next/link";
 import { KIND_LABELS, PERIODS, type CalendarMonth, type DayKind, type PeriodMonths } from "@/lib/workouts/calendar";
 
-const COLOR: Record<DayKind, string> = {
-  muscu: "var(--color-accent)",
-  course: "var(--color-cardio)",
-  padel: "var(--color-padel)",
-  autre: "var(--color-other)",
-};
+const COLOR: Record<DayKind, string> = { muscu: "var(--color-accent)", cardio: "var(--color-cardio)" };
 
 const monthShort = new Intl.DateTimeFormat("fr-FR", { month: "short", timeZone: "UTC" });
 const monthLong = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -22,7 +17,7 @@ function rangeLabel(months: CalendarMonth[]) {
   return first.year === last.year ? `${from} – ${to}` : `${from} ${first.year} – ${to}`;
 }
 
-/** Fond d'une case : une couleur par sport pratiqué ce jour-là (bandes verticales si plusieurs). */
+/** Fond d'une case : rouge muscu, bleu cardio, les deux en bandes si les deux le même jour. */
 function background(kinds: DayKind[]) {
   if (kinds.length === 1) return COLOR[kinds[0]];
   const step = 100 / kinds.length;
@@ -74,7 +69,7 @@ export function ActivityCalendar({ months, period }: { months: CalendarMonth[]; 
                 c ? (
                   <li
                     key={i}
-                    title={c.kinds.length ? `${c.day} : ${c.kinds.map((k) => KIND_LABELS[k]).join(" + ")}` : undefined}
+                    title={c.detail ? `${c.day} : ${c.detail}` : undefined}
                     className={`aspect-square ${single ? "rounded-md" : "rounded-[3px]"} ${
                       c.kinds.length ? "" : c.future ? "bg-line/40" : "bg-line"
                     } ${c.today ? "outline-2 outline-offset-1 outline-ink" : ""}`}
