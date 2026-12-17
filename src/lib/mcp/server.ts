@@ -74,10 +74,10 @@ const CARDIO_HELP =
 
 export function createMcpServer(ctx: Ctx) {
   const server = new McpServer(
-    { name: "discipline", version: "1.0.0" },
+    { name: "focusbro", version: "1.0.0" },
     {
       instructions:
-        "Discipline est l'app de suivi sportif de l'utilisateur : séances Muscu (exercices, séries, charges) et Cardio " +
+        "FocusBro est l'app de suivi sportif de l'utilisateur : séances Muscu (exercices, séries, charges) et Cardio " +
         "(course, padel, foot, vélo…). Les jours de repos ne sont jamais enregistrés. Avant de dire « progrès » ou « recul », " +
         "appuie-toi sur le champ `comparaison` renvoyé par enregistrer_seance ou bilan_seance. Pour importer des sorties Strava, " +
         "lis-les avec le connecteur Strava puis utilise importer_sorties_strava (sans doublon grâce à l'ID Strava).",

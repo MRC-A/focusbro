@@ -29,7 +29,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-5">
       <div>
-        <p className="text-sm text-faint">Discipline</p>
+        <p className="text-sm text-faint">FocusBro</p>
         <h1 className="font-display text-[26px] font-bold leading-tight">
           Autoriser {clientName} à accéder à tes séances ?
         </h1>

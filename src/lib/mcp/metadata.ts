@@ -17,7 +17,7 @@ export function protectedResourceMetadata(origin: string) {
     resource: `${origin}${MCP_PATH}`,
     authorization_servers: [authorizationServer()],
     bearer_methods_supported: ["header"],
-    resource_name: "Discipline",
+    resource_name: "FocusBro",
     resource_documentation: `${origin}/`,
   };
 }

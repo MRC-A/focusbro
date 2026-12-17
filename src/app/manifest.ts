@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Discipline",
-    short_name: "Discipline",
+    name: "FocusBro",
+    short_name: "FocusBro",
     description: "Suivi muscu et cardio, entre amis.",
     start_url: "/",
     display: "standalone",

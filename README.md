@@ -1,4 +1,4 @@
-# Discipline
+# FocusBro
 
 Web app de suivi sportif à partager entre amis : **Muscu** (exercices, séries, charges) et **Cardio** (course, padel, foot, vélo…).
 Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via un serveur MCP (y compris les sorties Strava que Claude lit avec son propre connecteur).
@@ -26,11 +26,11 @@ Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via 
 2. **SQL Editor** : exécute, dans l'ordre, chaque fichier de `supabase/migrations/`.
    (Ou, avec la CLI : `supabase link` puis `supabase db push`.)
 3. **Authentication > URL Configuration** :
-   - *Site URL* : l'URL de production Vercel (ex. `https://discipline.vercel.app`)
+   - *Site URL* : l'URL de production Vercel (ex. `https://focusbro-woad.vercel.app`)
    - *Redirect URLs* : `http://localhost:3000/auth/callback` et `https://<ton-domaine>/auth/callback`
 4. **Authentication > Emails > Magic Link** : ajoute le code dans le modèle d'email pour pouvoir se connecter depuis un autre appareil, par exemple :
    ```html
-   <h2>Ton code Discipline</h2>
+   <h2>Ton code FocusBro</h2>
    <p style="font-size:28px;letter-spacing:4px"><b>{{ .Token }}</b></p>
    <p>Ou <a href="{{ .ConfirmationURL }}">connecte-toi directement</a> sur cet appareil.</p>
    ```
@@ -84,4 +84,4 @@ L'app expose un serveur MCP sur `/api/mcp`. Claude s'y connecte avec le compte d
 
 ### Dans Claude
 
-**Paramètres > Connecteurs > Ajouter un connecteur personnalisé**, nom `Discipline`, URL `https://<ton-domaine>/api/mcp`. Claude ouvre l'écran d'autorisation de l'app : connecte-toi et clique **Autoriser**.
+**Paramètres > Connecteurs > Ajouter un connecteur personnalisé**, nom `FocusBro`, URL `https://<ton-domaine>/api/mcp`. Claude ouvre l'écran d'autorisation de l'app : connecte-toi et clique **Autoriser**.
