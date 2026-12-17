@@ -33,3 +33,11 @@ export async function deleteWorkout(formData: FormData) {
   revalidatePath("/", "layout");
   redirect("/historique");
 }
+
+export async function setVisibility(formData: FormData) {
+  const id = z.uuid().parse(formData.get("id"));
+  const visibility = z.enum(["amis", "prive"]).parse(formData.get("visibility"));
+  const supabase = await createClient();
+  await supabase.from("workouts").update({ visibility }).eq("id", id);
+  revalidatePath("/", "layout");
+}

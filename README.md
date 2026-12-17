@@ -15,8 +15,15 @@ Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via 
 
 1. **Fondations** : comptes, schéma Muscu / Cardio, accueil et profil
 2. **Saisie, historique et progrès**
-3. **Serveur MCP pour Claude** (enregistrer, lire l'historique, importer des sorties Strava) ← *ici*
-4. Amis et partage
+3. **Serveur MCP pour Claude** (enregistrer, lire l'historique, importer des sorties Strava)
+4. **Amis et partage** : lien d'invitation ou pseudo, classement de régularité, fil d'activité, bravos ← *ici*
+
+### Amis et confidentialité
+
+- Une séance est **visible par tes amis** ou **privée** (réglage par défaut dans le profil, modifiable séance par séance).
+- Les sorties importées de Strava sont **privées par défaut** (conditions de l'API Strava) ; Claude ne les partage que si tu le demandes.
+- Le classement de la semaine compte toutes les séances, même privées : seul le nombre est partagé.
+- Tes amis voient ton prénom et ton pseudo, jamais ta taille ni ton poids.
 
 ## Mise en route
 
@@ -65,7 +72,7 @@ Les jours de repos ne sont jamais enregistrés : un jour sans séance est un jou
 
 ## Connecter Claude (serveur MCP)
 
-L'app expose un serveur MCP sur `/api/mcp`. Claude s'y connecte avec le compte de chaque utilisateur, via le serveur OAuth 2.1 de Supabase : chacun n'accède qu'à ses propres séances.
+L'app expose un serveur MCP sur `/api/mcp`. Claude s'y connecte avec le compte de chaque utilisateur, via le serveur OAuth 2.1 de Supabase : chacun n'accède qu'à ses propres séances (et à celles que ses amis partagent).
 
 | Outil | Rôle |
 | --- | --- |
@@ -75,6 +82,7 @@ L'app expose un serveur MCP sur `/api/mcp`. Claude s'y connecte avec le compte d
 | `historique_exercice` | dernières perfs d'un exercice, 1RM estimé |
 | `enregistrer_seance` | enregistre une séance muscu ou cardio, renvoie le bilan |
 | `importer_sorties_strava` | ajoute des sorties lues avec le connecteur Strava de Claude, sans doublon |
+| `amis_et_classement` | classement de la semaine, demandes d'amis, séances partagées par les amis |
 | `supprimer_seance` | supprime une séance |
 
 ### Configuration Supabase (une fois)

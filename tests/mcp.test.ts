@@ -15,6 +15,7 @@ describe("serveur MCP", () => {
     await Promise.all([server.connect(a), client.connect(b)]);
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
+      "amis_et_classement",
       "bilan_seance",
       "enregistrer_seance",
       "historique_exercice",
@@ -35,6 +36,22 @@ describe("serveur MCP", () => {
     const res = await client.callTool({ name: "enregistrer_seance", arguments: { categorie: "cardio", duree_min: 30 } });
     expect(res.isError).toBe(true);
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("transmet la visibilité demandée à la base", async () => {
+    const { createMcpServer } = await import("@/lib/mcp/server");
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: "stop" } });
+    const server = createMcpServer({ supabase: { rpc } as never, userId: "u", appUrl: "https://app.test" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    await client.callTool({
+      name: "enregistrer_seance",
+      arguments: { categorie: "cardio", type_cardio: "padel", duree_min: 90, visibilite: "prive" },
+    });
+    expect(rpc).toHaveBeenCalledWith("save_workout", {
+      payload: expect.objectContaining({ source: "claude", visibility: "prive", cardio_type: "padel" }),
+    });
   });
 
   it("répond 401 avec les métadonnées OAuth sans jeton", async () => {

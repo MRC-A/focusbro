@@ -9,6 +9,7 @@ type Profile = {
   height_cm: number | null;
   weight_kg: number | null;
   weekly_goal: number;
+  default_visibility: "amis" | "prive";
 };
 
 const input =
@@ -44,6 +45,15 @@ export function ProfileForm({ profile }: { profile: Profile }) {
           className={input}
         />
       </Field>
+      <Field label="Mes nouvelles séances sont" id="default_visibility">
+        <select id="default_visibility" name="default_visibility" defaultValue={profile.default_visibility} className={input}>
+          <option value="amis">Visibles par mes amis</option>
+          <option value="prive">Privées</option>
+        </select>
+      </Field>
+      <p className="-mt-2 text-xs text-faint">
+        Modifiable séance par séance. Les sorties importées de Strava restent privées sauf si tu demandes à Claude de les partager.
+      </p>
       <button type="submit" disabled={pending} className="h-12 rounded-xl bg-accent font-semibold text-bg disabled:opacity-60">
         {pending ? "Enregistrement…" : "Enregistrer"}
       </button>

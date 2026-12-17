@@ -5,6 +5,8 @@ import { WorkoutList } from "@/components/WorkoutList";
 import { startOfWeek, weekGrid } from "@/lib/workouts/week";
 import { formatDay } from "@/lib/format";
 import { streakWeeks } from "@/lib/workouts/stats";
+import { FeedList } from "@/components/FeedList";
+import { friendsFeed, friendsList } from "@/lib/friends/queries";
 
 const DAY_LETTERS = ["L", "M", "M", "J", "V", "S", "D"];
 
@@ -14,15 +16,19 @@ export default async function HomePage() {
   if (!auth.user) redirect("/login");
 
   const since = new Date(startOfWeek(new Date()).getTime() - 52 * 7 * 86_400_000).toISOString();
-  const [{ data: profile }, { data: workouts }] = await Promise.all([
+  const [{ data: profile }, { data: workouts }, friends] = await Promise.all([
     supabase.from("profiles").select("display_name, weekly_goal").eq("id", auth.user.id).single(),
     supabase
       .from("workouts")
       .select("id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe")
+      .eq("user_id", auth.user.id)
       .gte("performed_at", since)
       .order("performed_at", { ascending: false })
       .limit(200),
+    friendsList(supabase),
   ]);
+  const feed = await friendsFeed(supabase, { userId: auth.user.id, friends, days: 7, limit: 3 });
+  const pendingRequests = friends.filter((f) => f.status === "en_attente" && !f.requested_by_me).length;
 
   const list = (workouts ?? []).map((w) => ({ ...w, distance_km: w.distance_km === null ? null : Number(w.distance_km) }));
   const streak = streakWeeks(list, profile?.weekly_goal ?? 4);
@@ -119,6 +125,20 @@ export default async function HomePage() {
         </section>
       )}
 
+      {(feed.length > 0 || pendingRequests > 0) && (
+        <section aria-labelledby="friends-title" className="flex flex-col gap-2">
+          <div className="mt-2 flex items-center justify-between">
+            <h2 id="friends-title" className="text-[15px] font-semibold">
+              Chez tes amis
+            </h2>
+            <Link href="/amis" className="flex h-11 items-center text-sm text-accent">
+              {pendingRequests > 0 ? `${pendingRequests} demande${pendingRequests > 1 ? "s" : ""}` : "Tout voir"}
+            </Link>
+          </div>
+          {feed.length > 0 && <FeedList items={feed} />}
+        </section>
+      )}
+
       <section aria-labelledby="recent-title" className="flex flex-col gap-2">
         <div className="mt-2 flex items-center justify-between">
           <h2 id="recent-title" className="text-[15px] font-semibold">
@@ -132,7 +152,7 @@ export default async function HomePage() {
         </div>
         {list.length === 0 ? (
           <p className="rounded-[20px] border border-line bg-surface p-[18px] text-sm text-muted">
-            Aucune séance pour l&apos;instant. Ajoute ta première avec le bouton +, ou demande à Claude de l&apos;envoyer (bientôt).
+            Aucune séance pour l&apos;instant. Ajoute ta première avec le bouton +, ou demande à Claude de l&apos;envoyer.
           </p>
         ) : (
           <WorkoutList workouts={list.slice(0, 5)} />
