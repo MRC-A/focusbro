@@ -1,27 +1,47 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/space-grotesk";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", system-ui, sans-serif;
+
+  --color-bg: #0a0a0b;
+  --color-surface: #141416;
+  --color-line: #232326;
+  --color-ink: #f2f2f2;
+  --color-muted: #b5b5bb;
+  --color-faint: #8a8a90;
+  --color-accent: #c6ff00;
+  --color-accent-soft: #e2ff80;
+  --color-cardio: #4da3ff;
+  --color-warn: #ff9f43;
+  --color-accent-dim: #1c2210;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
+/* Safari iOS : les champs date/heure ont une largeur minimale qui déborde de leur encart. */
+input[type="datetime-local"],
+input[type="date"],
+input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  display: block;
+  line-height: 2.875rem; /* centre le texte dans un champ h-12 */
+}
+input::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
 }
