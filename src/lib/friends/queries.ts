@@ -29,25 +29,27 @@ export function nameOf(friends: Pick<Friend, "friend_id" | "display_name" | "use
   return f ? f.display_name || f.username || "Ami" : "Ami";
 }
 
-/** Séances partagées par mes amis (la RLS ne laisse passer que celles-là). */
+/**
+ * Séances partagées par mes amis : la RLS ne laisse passer que celles-là, donc pas besoin
+ * d'attendre la liste d'amis pour lancer la requête (`friends` sert seulement aux prénoms).
+ */
 export async function friendsFeed(
   supabase: Supabase,
-  opts: { userId: string; friends: Friend[]; days?: number; limit?: number },
+  opts: { userId: string; friends: Promise<Friend[]> | Friend[]; days?: number; limit?: number },
 ): Promise<FeedItem[]> {
-  const accepted = opts.friends.filter((f) => f.status === "acceptee");
-  if (accepted.length === 0) return [];
   const since = new Date(new Date().getTime() - (opts.days ?? 30) * 86_400_000).toISOString();
-  const { data, error } = await supabase
-    .from("workouts")
-    .select("id, user_id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe, kudos(user_id)")
-    .in(
-      "user_id",
-      accepted.map((f) => f.friend_id),
-    )
-    .gte("performed_at", since)
-    .order("performed_at", { ascending: false })
-    .limit(opts.limit ?? 40);
+  const [{ data, error }, friends] = await Promise.all([
+    supabase
+      .from("workouts")
+      .select("id, user_id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe, kudos(user_id)")
+      .neq("user_id", opts.userId)
+      .gte("performed_at", since)
+      .order("performed_at", { ascending: false })
+      .limit(opts.limit ?? 40),
+    opts.friends,
+  ]);
   if (error) console.error("feed", error.code, error.message);
+  const accepted = friends.filter((f) => f.status === "acceptee");
   return (data ?? []).map(({ kudos, ...w }) => ({
     ...w,
     distance_km: w.distance_km === null ? null : Number(w.distance_km),

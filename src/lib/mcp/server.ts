@@ -340,10 +340,11 @@ export function createMcpServer(ctx: Ctx) {
       annotations: { readOnlyHint: true },
     },
     async () => {
-      const friends = await friendsList(ctx.supabase);
-      const [board, feed] = await Promise.all([
+      const friendsP = friendsList(ctx.supabase);
+      const [friends, board, feed] = await Promise.all([
+        friendsP,
         weeklyBoard(ctx.supabase, startOfWeek(new Date())),
-        friendsFeed(ctx.supabase, { userId: ctx.userId, friends, days: 7, limit: 30 }),
+        friendsFeed(ctx.supabase, { userId: ctx.userId, friends: friendsP, days: 7, limit: 30 }),
       ]);
       return text({
         classement_semaine: board.map((r) => ({ nom: r.is_me ? "moi" : r.display_name || r.username, seances: r.sessions })),

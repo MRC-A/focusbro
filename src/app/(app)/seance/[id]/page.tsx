@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { BackButton } from "@/components/BackButton";
 import { workoutLabel } from "@/components/WorkoutList";
 import { formatDay, formatNumber } from "@/lib/format";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUserId } from "@/lib/supabase/server";
 import { nextTimeAdvice, pace, speed } from "@/lib/workouts/advice";
 import { fmt, formatSet, setCount, volume, type Verdict } from "@/lib/workouts/compare";
 import { getWorkout, workoutReport } from "@/lib/workouts/queries";
@@ -40,14 +40,14 @@ export default async function WorkoutPage({
   const [{ id }, { nouvelle }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) redirect("/login");
-  const w = await getWorkout(supabase, id);
+  const userId = await getUserId(supabase);
+  if (!userId) redirect("/login");
+  const [w, kudos, friends] = await Promise.all([getWorkout(supabase, id), kudosFor(supabase, id), friendsList(supabase)]);
   if (!w) notFound();
 
-  const mine = w.user_id === auth.user.id;
+  const mine = w.user_id === userId;
   const isMuscu = w.category === "muscu";
-  const [comparisons, kudos, friends] = await Promise.all([workoutReport(supabase, w), kudosFor(supabase, w.id), friendsList(supabase)]);
+  const comparisons = await workoutReport(supabase, w);
   const author = mine ? null : nameOf(friends, w.user_id);
 
   const tiles: [string, string][] = isMuscu
@@ -166,7 +166,7 @@ export default async function WorkoutPage({
         </section>
       ) : (
         <div className="flex items-center justify-center gap-3">
-          <KudosButton workoutId={w.id} count={kudos.length} active={kudos.includes(auth.user.id)} />
+          <KudosButton workoutId={w.id} count={kudos.length} active={kudos.includes(userId)} />
         </div>
       )}
 

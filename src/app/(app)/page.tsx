@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUserId } from "@/lib/supabase/server";
 import Link from "next/link";
 import { WorkoutList } from "@/components/WorkoutList";
 import { startOfWeek, weekGrid } from "@/lib/workouts/week";
@@ -12,22 +12,23 @@ const DAY_LETTERS = ["L", "M", "M", "J", "V", "S", "D"];
 
 export default async function HomePage() {
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) redirect("/login");
+  const userId = await getUserId(supabase);
+  if (!userId) redirect("/login");
 
   const since = new Date(startOfWeek(new Date()).getTime() - 52 * 7 * 86_400_000).toISOString();
-  const [{ data: profile }, { data: workouts }, friends] = await Promise.all([
-    supabase.from("profiles").select("display_name, weekly_goal").eq("id", auth.user.id).single(),
+  const friendsP = friendsList(supabase);
+  const [{ data: profile }, { data: workouts }, friends, feed] = await Promise.all([
+    supabase.from("profiles").select("display_name, weekly_goal").eq("id", userId).single(),
     supabase
       .from("workouts")
       .select("id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe")
-      .eq("user_id", auth.user.id)
+      .eq("user_id", userId)
       .gte("performed_at", since)
       .order("performed_at", { ascending: false })
       .limit(200),
-    friendsList(supabase),
+    friendsP,
+    friendsFeed(supabase, { userId, friends: friendsP, days: 7, limit: 3 }),
   ]);
-  const feed = await friendsFeed(supabase, { userId: auth.user.id, friends, days: 7, limit: 3 });
   const pendingRequests = friends.filter((f) => f.status === "en_attente" && !f.requested_by_me).length;
 
   const list = (workouts ?? []).map((w) => ({ ...w, distance_km: w.distance_km === null ? null : Number(w.distance_km) }));

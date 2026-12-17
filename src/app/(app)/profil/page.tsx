@@ -5,17 +5,19 @@ import { ProfileForm } from "./ProfileForm";
 
 export default async function ProfilePage() {
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) redirect("/login");
+  // getClaims : jeton vérifié localement, sans aller-retour vers Supabase.
+  const { data: auth } = await supabase.auth.getClaims();
+  if (!auth?.claims) redirect("/login");
+  const user = { id: auth.claims.sub, email: auth.claims.email as string | undefined };
 
   const columns = "display_name, username, height_cm, weight_kg, weekly_goal, default_visibility";
-  let { data: profile, error } = await supabase.from("profiles").select(columns).eq("id", auth.user.id).maybeSingle();
+  let { data: profile, error } = await supabase.from("profiles").select(columns).eq("id", user.id).maybeSingle();
 
   // Profil absent (compte créé avant la migration) : on le crée.
   if (!profile && !error) {
     ({ data: profile, error } = await supabase
       .from("profiles")
-      .insert({ id: auth.user.id, display_name: auth.user.email?.split("@")[0] ?? "" })
+      .insert({ id: user.id, display_name: user.email?.split("@")[0] ?? "" })
       .select(columns)
       .single());
   }
@@ -25,7 +27,7 @@ export default async function ProfilePage() {
     <div className="flex flex-col gap-4">
       <header>
         <h1 className="font-display text-[26px] font-bold tracking-tight">Profil</h1>
-        <p className="text-sm text-faint">{auth.user.email}</p>
+        <p className="text-sm text-faint">{user.email}</p>
       </header>
       {profile ? (
         <ProfileForm profile={profile} />
