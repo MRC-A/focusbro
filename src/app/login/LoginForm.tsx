@@ -28,7 +28,7 @@ export function LoginForm() {
         className={input}
       />
       <button type="submit" disabled={sending} className={button}>
-        {sending ? "Envoi…" : "Recevoir un code"}
+        {sending ? "Envoi…" : "Recevoir un lien de connexion"}
       </button>
       {sent.error && (
         <p role="alert" className="text-sm text-cardio">
@@ -43,35 +43,39 @@ function CodeForm({ email }: { email: string }) {
   const [state, verify, verifying] = useActionState<LoginState, FormData>(verifyCode, { step: "code", email });
 
   return (
-    <form action={verify} className="flex flex-col gap-3">
-      <p className="text-sm text-muted" role="status">
-        Code envoyé à <b className="text-ink">{email}</b>. Tape-le ici, ou clique le lien de l&apos;email sur cet appareil.
+    <div className="flex flex-col gap-4">
+      <p className="rounded-2xl border border-line bg-surface p-5 text-muted" role="status">
+        Lien envoyé à <b className="text-ink">{email}</b>. Ouvre-le sur cet appareil pour te connecter.
       </p>
-      <label htmlFor="code" className="text-sm text-muted">
-        Code reçu par email
-      </label>
-      <input
-        id="code"
-        name="code"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        pattern="[0-9 ]{6,10}"
-        required
-        autoFocus
-        placeholder="123456"
-        className={`${input} font-display text-xl tracking-[0.3em]`}
-      />
-      <button type="submit" disabled={verifying} className={button}>
-        {verifying ? "Vérification…" : "Se connecter"}
-      </button>
-      {state.error && (
-        <p role="alert" className="text-sm text-cardio">
-          {state.error}
-        </p>
-      )}
+      <details className="text-sm text-faint" open={Boolean(state.error)}>
+        <summary className="cursor-pointer">J&apos;ai reçu un code</summary>
+        <form action={verify} className="mt-3 flex flex-col gap-3">
+          <label htmlFor="code" className="text-sm text-muted">
+            Code reçu par email
+          </label>
+          <input
+            id="code"
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9 ]{6,10}"
+            required
+            placeholder="123456"
+            className={`${input} font-display text-xl tracking-[0.3em]`}
+          />
+          <button type="submit" disabled={verifying} className={button}>
+            {verifying ? "Vérification…" : "Se connecter"}
+          </button>
+          {state.error && (
+            <p role="alert" className="text-sm text-cardio">
+              {state.error}
+            </p>
+          )}
+        </form>
+      </details>
       <a href="/login" className="text-center text-sm text-faint underline">
-        Changer d&apos;email ou renvoyer un code
+        Changer d&apos;email ou renvoyer un lien
       </a>
-    </form>
+    </div>
   );
 }
