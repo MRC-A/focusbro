@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { CATEGORY_TABS, Tabs, parseCategory } from "@/components/Tabs";
 import { ProgressChart } from "@/components/ProgressChart";
+import { MuscleSplit, SPLIT_PERIODS, parseSplitPeriod, type SplitPeriod } from "@/components/MuscleSplit";
+import { muscleSplit } from "@/lib/workouts/muscles";
 import { exerciseProgress, practicedExercises } from "@/lib/workouts/progress";
 import { formatNumber } from "@/lib/format";
 import { redirect } from "next/navigation";
@@ -24,7 +26,7 @@ function daysAgo(iso: string | undefined, now: number) {
 
 type Kpi = { label: string; value: string; note: string; tone?: "good" | "warn" };
 
-export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ type?: string; exo?: string }> }) {
+export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ type?: string; exo?: string; groupes?: string }> }) {
   const params = await searchParams;
   const tab = parseCategory(params.type);
   const supabase = await createClient();
@@ -161,6 +163,17 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
   const pickable = exercises.slice(0, 16);
   if (selectedKey && !pickable.some((e) => e.key === selectedKey)) pickable.push(exercises.find((e) => e.key === selectedKey)!);
 
+  // --- Groupes musculaires (onglet Muscu)
+  const splitPeriod = parseSplitPeriod(params.groupes);
+  const splitDays = SPLIT_PERIODS.find((p) => p.id === splitPeriod)!.days;
+  const split = muscleSplit(muscu.filter((w) => now - new Date(w.performed_at).getTime() < splitDays * DAY));
+  const progresHref = (o: { exo?: string; groupes?: SplitPeriod }) => {
+    const q = new URLSearchParams({ type: "muscu" });
+    if (o.exo) q.set("exo", o.exo);
+    if (o.groupes && o.groupes !== "4s") q.set("groupes", o.groupes);
+    return `/progres?${q.toString()}`;
+  };
+
   // --- Calendrier du mois : seulement la catégorie de l'onglet
   const calWorkouts = tab === "tout" ? workouts : workouts.filter((w) => w.category === tab);
   const cal = monthCalendar(calWorkouts, nowDate.getFullYear(), nowDate.getMonth());
@@ -223,7 +236,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
             {pickable.map((e) => (
               <Link
                 key={e.key}
-                href={`/progres?type=muscu&exo=${encodeURIComponent(e.key)}`}
+                href={progresHref({ exo: e.key, groupes: splitPeriod })}
                 scroll={false}
                 aria-current={e.key === selectedKey ? "true" : undefined}
                 className={`flex h-9 shrink-0 items-center rounded-full border px-3 text-xs ${
@@ -240,6 +253,14 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
             <p className="text-sm text-muted">Pas encore de séance pour cet exercice.</p>
           )}
         </section>
+      )}
+
+      {tab === "muscu" && (
+        <MuscleSplit
+          {...split}
+          period={splitPeriod}
+          hrefFor={(p) => progresHref({ exo: selectedKey, groupes: p })}
+        />
       )}
 
       {tab === "muscu" && (
