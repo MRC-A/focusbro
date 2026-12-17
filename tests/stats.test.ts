@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compareExercise, estimated1RM, volume } from "@/lib/workouts/compare";
 import { activityCalendar, parsePeriod } from "@/lib/workouts/calendar";
+import { addDays, parisToday, planDayLabel } from "@/lib/workouts/plans";
 import { monthCalendar, streakWeeks, weeklySeries } from "@/lib/workouts/stats";
 
 describe("comparaison d'exercice", () => {
@@ -111,5 +112,17 @@ describe("activityCalendar", () => {
     expect(parsePeriod(undefined)).toBe(6);
     expect(parsePeriod("12")).toBe(12);
     expect(parsePeriod("7")).toBe(6);
+  });
+});
+
+describe("séances prévues : dates", () => {
+  it("donne la date du jour à Paris", () => {
+    expect(parisToday(new Date("2026-12-17T23:30:00Z"))).toBe("2026-12-18");
+  });
+  it("libelle les jours proches", () => {
+    expect(planDayLabel("2026-12-17", "2026-12-17")).toBe("aujourd'hui");
+    expect(planDayLabel(addDays("2026-12-17", 1), "2026-12-17")).toBe("demain");
+    expect(planDayLabel("2026-12-16", "2026-12-17")).toBe("hier");
+    expect(planDayLabel("2026-12-20", "2026-12-17")).toBe("dimanche 20 décembre");
   });
 });

@@ -112,6 +112,29 @@ export type Database = {
           },
         ];
       };
+      planned_workouts: {
+        Row: {
+          id: string;
+          user_id: string;
+          category: WorkoutCategory;
+          cardio_type: CardioType | null;
+          title: string;
+          planned_for: string;
+          duration_min: number | null;
+          distance_km: number | null;
+          notes: string;
+          exercises: Json;
+          done_workout_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: Partial<Omit<Database["public"]["Tables"]["planned_workouts"]["Row"], "category" | "planned_for">> & {
+          category: WorkoutCategory;
+          planned_for: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["planned_workouts"]["Row"]>;
+        Relationships: [];
+      };
       friendships: {
         Row: {
           user_a: string;

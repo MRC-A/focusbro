@@ -224,3 +224,53 @@ describe("amis", () => {
     expect(await q(SARAH, `select id from public.workouts`)).toHaveLength(0);
   });
 });
+
+describe("séances prévues", () => {
+  const plan = {
+    category: "muscu",
+    title: "Haut du corps",
+    planned_for: "2026-12-18",
+    exercises: [{ name: "Développé couché haltères", notes: "2 × 5 + 2 × 2 kg par haltère", sets: [{ reps: 6, weight_kg: 26 }] }],
+  };
+
+  it("restent privées, même entre amis", async () => {
+    const code = await as(ALEX, async () => (await db.query<{ code: string }>(`insert into public.invites default values returning code`)).rows[0].code);
+    await as(SARAH, () => db.query(`select public.accept_invite($1)`, [code]));
+    const friends = await as(SARAH, () => db.query<{ ok: boolean }>(`select public.are_friends($1, $2) as ok`, [ALEX, SARAH]));
+    expect(friends.rows[0].ok).toBe(true);
+    const id = await as(ALEX, async () => {
+      const r = await db.query<{ id: string }>(
+        `insert into public.planned_workouts (category, title, planned_for, exercises) values ($1, $2, $3, $4) returning id`,
+        [plan.category, plan.title, plan.planned_for, JSON.stringify(plan.exercises)],
+      );
+      return r.rows[0].id;
+    });
+    const mine = await as(ALEX, () => db.query(`select id from public.planned_workouts where id = $1`, [id]));
+    const hers = await as(SARAH, () => db.query(`select id from public.planned_workouts where id = $1`, [id]));
+    expect(mine.rows).toHaveLength(1);
+    expect(hers.rows).toHaveLength(0);
+    const upd = await as(SARAH, () => db.query(`update public.planned_workouts set title = 'x' where id = $1 returning id`, [id]));
+    expect(upd.rows).toHaveLength(0);
+  });
+
+  it("refuse un cardio prévu sans type", async () => {
+    await expect(
+      as(ALEX, () => db.query(`insert into public.planned_workouts (category, planned_for) values ('cardio', '2026-12-18')`)),
+    ).rejects.toThrow(/planned_cardio_type_matches_category/);
+  });
+
+  it("redevient à faire si la séance faite est supprimée", async () => {
+    const [planId, workoutId] = await as(ALEX, async () => {
+      const p = await db.query<{ id: string }>(
+        `insert into public.planned_workouts (category, planned_for, exercises) values ('muscu', '2026-12-18', $1) returning id`,
+        [JSON.stringify(plan.exercises)],
+      );
+      const w = await db.query<{ id: string }>(`select public.save_workout($1) as id`, [JSON.stringify(muscu)]);
+      await db.query(`update public.planned_workouts set done_workout_id = $1 where id = $2`, [w.rows[0].id, p.rows[0].id]);
+      return [p.rows[0].id, w.rows[0].id];
+    });
+    await as(ALEX, () => db.query(`delete from public.workouts where id = $1`, [workoutId]));
+    const r = await db.query<{ done_workout_id: string | null }>(`select done_workout_id from public.planned_workouts where id = $1`, [planId]);
+    expect(r.rows[0].done_workout_id).toBeNull();
+  });
+});

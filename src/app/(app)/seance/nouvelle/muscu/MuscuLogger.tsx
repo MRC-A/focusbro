@@ -8,7 +8,8 @@ import type { ExerciseRow, SetRow } from "@/lib/workouts/types";
 import { saveWorkout } from "../../actions";
 
 type DraftSet = { kg: string; reps: string; done: boolean };
-type DraftExercise = { key: number; name: string; sets: DraftSet[] };
+type DraftExercise = { key: number; name: string; sets: DraftSet[]; hint?: string };
+type Template = { title: string; exercises: (ExerciseRow & { notes?: string })[] };
 type Draft = {
   title: string;
   performedAt: string;
@@ -16,6 +17,8 @@ type Draft = {
   exercises: DraftExercise[];
   notes: string;
   rpe: number | null;
+  /** Séance prévue d'origine, pour la marquer comme faite. */
+  planId?: string;
 };
 
 const DRAFT_KEY = "focusbro:brouillon-muscu";
@@ -27,27 +30,35 @@ const toDraftSets = (sets: SetRow[]): DraftSet[] =>
 
 let nextKey = 1;
 
-function newDraft(template?: { title: string; exercises: ExerciseRow[] }): Draft {
+function newDraft(template?: Template, planId?: string): Draft {
   return {
     title: template?.title ?? "",
     performedAt: toLocalInput(),
     startedAt: Date.now(),
-    exercises: (template?.exercises ?? []).map((e) => ({ key: nextKey++, name: e.name, sets: toDraftSets(e.sets) })),
+    exercises: (template?.exercises ?? []).map((e) => ({
+      key: nextKey++,
+      name: e.name,
+      sets: toDraftSets(e.sets),
+      ...(e.notes ? { hint: e.notes } : {}),
+    })),
     notes: "",
     rpe: null,
+    planId,
   };
 }
 
 export function MuscuLogger({
   template,
+  planId,
   lastSets,
   knownExercises,
 }: {
-  template?: { title: string; exercises: ExerciseRow[] };
+  template?: Template;
+  planId?: string;
   lastSets: Record<string, SetRow[]>;
   knownExercises: string[];
 }) {
-  const [draft, setDraft] = useState<Draft>(() => newDraft(template));
+  const [draft, setDraft] = useState<Draft>(() => newDraft(template, planId));
   const [restoredAt, setRestoredAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
@@ -59,11 +70,13 @@ export function MuscuLogger({
   useEffect(() => {
     if (loaded.current) return;
     loaded.current = true;
-    if (template) return;
+    // Avec un modèle, on ne reprend le brouillon que s'il vient de la même séance prévue.
+    if (template && !planId) return;
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
       if (!raw) return;
       const saved = JSON.parse(raw) as Draft;
+      if (planId && saved.planId !== planId) return;
       if (Date.now() - saved.startedAt < 12 * 3600_000 && saved.exercises.length > 0) {
         saved.exercises.forEach((e) => (e.key = nextKey++));
         // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture unique du stockage local au montage
@@ -73,7 +86,7 @@ export function MuscuLogger({
     } catch {
       /* brouillon illisible : on l'ignore */
     }
-  }, [template]);
+  }, [template, planId]);
 
   useEffect(() => {
     if (!loaded.current) return;
@@ -116,7 +129,7 @@ export function MuscuLogger({
 
   function discard() {
     localStorage.removeItem(DRAFT_KEY);
-    setDraft(newDraft());
+    setDraft(newDraft(template, planId));
     setRestoredAt(null);
     setRestEnd(null);
   }
@@ -149,7 +162,7 @@ export function MuscuLogger({
         rpe: draft.rpe,
         notes: draft.notes.trim() || undefined,
         exercises,
-      });
+      }, draft.planId);
       // Pas de retour = redirection vers le bilan : on vide le brouillon.
       if (res?.error) setError(res.error);
       else localStorage.removeItem(DRAFT_KEY);
@@ -250,6 +263,7 @@ export function MuscuLogger({
                 </svg>
               </button>
             </div>
+            {ex.hint && <p className="text-xs text-muted">{ex.hint}</p>}
             {hist && (
               <p className="rounded-lg bg-accent-dim px-3 py-1.5 text-xs text-accent">
                 Dernière fois : {hist.map((s) => formatSet(s)).join(" · ")}
