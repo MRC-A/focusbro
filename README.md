@@ -1,51 +1,58 @@
-(Test Claude Code)
+# Discipline
 
-# FocusBro
-
-PWA minimaliste de suivi sportif quotidien — saisie du jour + dashboard (jour / semaine / mois), installable sur iPhone.
-
-
-
-## Aperçu
-
-<!--
-Captures d'écran à ajouter dans docs/screenshots/ puis référencer ici, ex :
-![Saisie du jour](docs/screenshots/saisie.png)
-![Dashboard](docs/screenshots/dashboard.png)
--->
-
-| Saisie du jour | Dashboard |
-| --- | --- |
-| _capture à ajouter_ | _capture à ajouter_ |
-
-## Fonctionnalités
-
-- **Saisie du jour** : sélection du sport (Padel, Musculation, Futsal), formulaire dynamique par sport, ressenti optionnel, plusieurs séances par jour
-- **Dashboard** : statistiques jour / semaine (7j) / mois (30j), calculées entièrement côté client
-- **Export / Import JSON** : filet de sécurité pour les données, fusion par id
-- **PWA** : installable sur l'écran d'accueil iOS, fonctionne hors-ligne (les données sont stockées localement)
+Web app de suivi sportif à partager entre amis : **Muscu** (exercices, séries, charges) et **Cardio** (course, padel, foot, vélo…).
+Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via un serveur MCP (y compris les sorties Strava que Claude lit avec son propre connecteur).
 
 ## Stack
 
-- [Next.js](https://nextjs.org/) 14 (App Router) + TypeScript
-- Tailwind CSS
-- [Dexie.js](https://dexie.org/) — stockage 100% côté client via IndexedDB, aucun backend serveur
-- [Vercel](https://vercel.com/) — déploiement automatique à chaque push, preview de déploiement à chaque pull request
+- Next.js 16 (App Router) + React 19 + TypeScript
+- Tailwind CSS 4
+- Supabase : Postgres, comptes (lien magique par email), règles d'accès par utilisateur (RLS)
+- Vercel pour l'hébergement
+- Vitest + PGlite pour tester le schéma SQL sans Supabase
 
-## Modèle de données
+## Feuille de route
 
-Chaque séance (`entries` dans Dexie) contient : sport, date, ressenti optionnel, et des métriques propres au sport (durée pour padel/futsal, liste d'exercices séries/répétitions/poids pour la musculation).
+1. **Fondations** : comptes, schéma Muscu / Cardio, accueil et profil ← *ici*
+2. Saisie, historique et tableau de bord
+3. Serveur MCP pour Claude (enregistrer, lire l'historique, importer des sorties Strava)
+4. Amis et partage
 
-Les données ne quittent jamais l'appareil : pas de compte, pas de synchronisation cloud. L'export/import JSON permet de sauvegarder et transférer ses données manuellement.
+## Mise en route
 
-## Développement local
+### 1. Supabase
+
+1. Crée un projet sur [supabase.com](https://supabase.com) (offre gratuite).
+2. **SQL Editor** : colle et exécute le contenu de `supabase/migrations/20261217000000_init.sql`.
+   (Ou, avec la CLI : `supabase link` puis `supabase db push`.)
+3. **Authentication > URL Configuration** :
+   - *Site URL* : l'URL de production Vercel (ex. `https://discipline.vercel.app`)
+   - *Redirect URLs* : `http://localhost:3000/auth/callback` et `https://<ton-domaine>/auth/callback`
+4. **Project Settings > API** : récupère l'URL du projet et la clé *publishable*.
+
+### 2. Variables d'environnement
+
+Copie `.env.example` en `.env.local` et remplis les deux valeurs. Sur Vercel, ajoute les mêmes dans *Settings > Environment Variables*.
+
+### 3. Lancer
 
 ```bash
 npm install
-npm run dev
+npm run dev        # http://localhost:3000
+npm test           # tests (schéma SQL + logique)
+npm run lint
+npm run typecheck
 ```
 
-```bash
-npm run build   # build de production
-npm run lint     # lint
-```
+## Modèle de données
+
+| Table | Contenu |
+| --- | --- |
+| `profiles` | prénom, pseudo, taille, poids, objectif de séances par semaine |
+| `workouts` | une séance : catégorie `muscu` ou `cardio`, type de cardio, date, durée, distance, FC moyenne, RPE, notes, source (`manuel`, `claude`, `strava`) |
+| `workout_exercises` | exercices d'une séance muscu, dans l'ordre |
+| `exercise_sets` | séries : répétitions, charge, RPE |
+
+`save_workout(payload jsonb)` enregistre une séance complète en une transaction. Une séance avec le même couple `source` + `external_id` (ex. un ID d'activité Strava) est mise à jour au lieu d'être dupliquée.
+
+Les jours de repos ne sont jamais enregistrés : un jour sans séance est un jour de repos.
