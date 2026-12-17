@@ -5,7 +5,7 @@ import { bestSet, estimated1RM, formatSet, normalizeExerciseName, setCount, volu
 import { nextTimeAdvice } from "@/lib/workouts/advice";
 import { getWorkout, listWorkouts, recentMuscu, workoutReport, type Supabase } from "@/lib/workouts/queries";
 import { CARDIO_TYPES, workoutInputSchema } from "@/lib/workouts/schema";
-import { LOAD_TYPES, describeEquipment, parseEquipment } from "@/lib/workouts/loads";
+import { LOAD_TYPES, describeEquipment, equipmentSchema, feasibleLoads, parseEquipment } from "@/lib/workouts/loads";
 import { streakWeeks } from "@/lib/workouts/stats";
 import { startOfWeek } from "@/lib/workouts/week";
 import type { WorkoutDetail } from "@/lib/workouts/types";
@@ -485,6 +485,47 @@ export function createMcpServer(ctx: Ctx) {
         .select("id, title, planned_for");
       if (error) return fail(`Suppression impossible : ${error.message}`);
       return data?.length ? text({ supprimee: data[0] }) : fail("Séance prévue introuvable.");
+    },
+  );
+
+  server.registerTool(
+    "enregistrer_materiel",
+    {
+      title: "Enregistrer le matériel",
+      description:
+        "Enregistre (en remplaçant l'ancien) le matériel de musculation de l'utilisateur : poids de la barre à vide, d'un haltère à vide, " +
+        "et la liste des disques avec leur nombre TOTAL (tous côtés confondus, ex. 4 disques de 10 kg). " +
+        "L'app s'en sert pour ne proposer que des charges faisables et afficher le chargement par côté. Montre le matériel à l'utilisateur avant de l'enregistrer.",
+      inputSchema: {
+        barre_kg: z.number().min(0).max(50).nullable().describe("Barre à vide en kg ; null si pas de barre"),
+        haltere_kg: z.number().min(0).max(30).nullable().describe("Un haltère à vide (poignée) en kg ; null si pas d'haltères"),
+        disques: z
+          .array(z.object({ kg: z.number().positive().max(50), nombre: z.number().int().min(1).max(40) }))
+          .min(1)
+          .max(12),
+      },
+      annotations: { idempotentHint: true },
+    },
+    async ({ barre_kg, haltere_kg, disques }) => {
+      const parsed = equipmentSchema.safeParse({
+        bar_kg: barre_kg,
+        dumbbell_kg: haltere_kg,
+        plates: disques.map((d) => ({ kg: d.kg, count: d.nombre })).sort((a, b) => b.kg - a.kg),
+      });
+      if (!parsed.success) return fail(`Matériel invalide : ${parsed.error.issues[0]?.message}`);
+      const { error } = await ctx.supabase.from("profiles").update({ equipment: parsed.data }).eq("id", ctx.userId);
+      if (error) return fail(`Enregistrement impossible : ${error.message}`);
+      const range = (t: "barre" | "halteres") => {
+        const l = feasibleLoads(parsed.data, t);
+        return l && l.length ? `${l[0]} à ${l.at(-1)} kg (${l.length} charges possibles)` : null;
+      };
+      return text({
+        enregistre: true,
+        materiel: describeEquipment(parsed.data),
+        charges_barre: parsed.data.bar_kg !== null ? range("barre") : null,
+        charges_par_haltere: parsed.data.dumbbell_kg !== null ? range("halteres") : null,
+        lien: `${ctx.appUrl}/profil`,
+      });
     },
   );
 
