@@ -1,6 +1,7 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { NEXT_COOKIE, safeNext } from "@/lib/next-path";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -76,5 +77,8 @@ export async function verifyCode(prev: LoginState, formData: FormData): Promise<
     console.error("verifyOtp", error.status, error.code, error.message);
     return { ...prev, error: explain(error.code === "otp_expired" ? "otp_expired" : error.code) };
   }
-  redirect("/");
+  const store = await cookies();
+  const next = safeNext(store.get(NEXT_COOKIE)?.value);
+  store.delete(NEXT_COOKIE);
+  redirect(next);
 }

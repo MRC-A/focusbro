@@ -5,8 +5,8 @@ import { workoutLabel } from "@/components/WorkoutList";
 import { formatDay, formatNumber } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { nextTimeAdvice, pace, speed } from "@/lib/workouts/advice";
-import { compareWorkout, fmt, formatSet, setCount, volume, type Verdict } from "@/lib/workouts/compare";
-import { lastSetsByExercise, getWorkout, recentMuscu } from "@/lib/workouts/queries";
+import { fmt, formatSet, setCount, volume, type Verdict } from "@/lib/workouts/compare";
+import { getWorkout, workoutReport } from "@/lib/workouts/queries";
 import { CARDIO_LABELS } from "@/lib/workouts/schema";
 import { deleteWorkout } from "../actions";
 
@@ -42,9 +42,7 @@ export default async function WorkoutPage({
   if (!w) notFound();
 
   const isMuscu = w.category === "muscu";
-  const comparisons = isMuscu
-    ? compareWorkout(w.exercises, lastSetsByExercise(await recentMuscu(supabase, { before: w.performed_at, limit: 60 })))
-    : [];
+  const comparisons = await workoutReport(supabase, w);
 
   const tiles: [string, string][] = isMuscu
     ? [
