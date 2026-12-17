@@ -3,6 +3,7 @@ import { compareExercise, estimated1RM, volume } from "@/lib/workouts/compare";
 import { activityCalendar, parsePeriod } from "@/lib/workouts/calendar";
 import { addDays, parisToday, planDayLabel } from "@/lib/workouts/plans";
 import { exerciseProgress, practicedExercises } from "@/lib/workouts/progress";
+import { muscleGroups, muscleSplit } from "@/lib/workouts/muscles";
 import { monthCalendar, streakWeeks, weeklySeries } from "@/lib/workouts/stats";
 
 describe("comparaison d'exercice", () => {
@@ -174,5 +175,33 @@ describe("courbes de progression par exercice", () => {
 
   it("ne renvoie rien pour un exercice inconnu", () => {
     expect(exerciseProgress(sessions, "squat")).toBeNull();
+  });
+});
+
+describe("groupes musculaires", () => {
+  it("reconnaît les groupes d'après le nom", () => {
+    expect(muscleGroups("Développé couché haltères")).toEqual(["Pecs"]);
+    expect(muscleGroups("Pompes diamant")).toEqual(["Triceps"]);
+    expect(muscleGroups("Rowing barre")).toEqual(["Dos"]);
+    expect(muscleGroups("Curl marteau")).toEqual(["Biceps"]);
+    expect(muscleGroups("Élévations latérales")).toEqual(["Épaules"]);
+    expect(muscleGroups("Relevés de jambes")).toEqual(["Abdos"]);
+    expect(muscleGroups("Soulevé de terre")).toEqual(["Dos", "Jambes"]);
+    expect(muscleGroups("Poulie mystère")).toEqual([]);
+  });
+
+  it("répartit les séries et compte les séances par groupe", () => {
+    const sets = (n: number) => Array.from({ length: n }, () => ({ reps: 10, weight_kg: 20 }));
+    const split = muscleSplit([
+      { exercises: [{ name: "Développé couché", sets: sets(4) }, { name: "Dips", sets: sets(2) }, { name: "Machine X", sets: sets(3) }] },
+      { exercises: [{ name: "Rowing barre", sets: sets(4) }, { name: "Curl barre", sets: sets(3) }, { name: "Pompes", sets: sets(3) }] },
+    ]);
+    const by = Object.fromEntries(split.groups.map((g) => [g.group, [g.sets, g.sessions]]));
+    expect(by.Pecs).toEqual([7, 2]);
+    expect(by.Dos).toEqual([4, 1]);
+    expect(by.Triceps).toEqual([2, 1]);
+    expect(by.Jambes).toEqual([0, 0]);
+    expect(split.totalSets).toBe(16);
+    expect(split.unknown).toEqual(["Machine X"]);
   });
 });
