@@ -17,6 +17,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
 
   const { data, error } = await supabase.auth.oauth.getAuthorizationDetails(authorizationId);
   if (error || !data) {
+    console.error("oauth consent", authorizationId, error?.message);
     return <Message title="Autorisation introuvable" text="Ce lien a expiré. Relance la connexion depuis Claude." />;
   }
   // Déjà autorisé : on renvoie directement vers l'application cliente.
