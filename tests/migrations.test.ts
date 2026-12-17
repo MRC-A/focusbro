@@ -109,3 +109,13 @@ describe("schéma", () => {
     ).rejects.toThrow(/not authenticated/);
   });
 });
+
+describe("migration de rattrapage", () => {
+  it("permet de créer son propre profil, pas celui d'un autre", async () => {
+    await db.exec(`delete from public.profiles where id = '${SARAH}'`);
+    await as(SARAH, () => db.query(`insert into public.profiles (id, display_name) values ($1, 'Sarah')`, [SARAH]));
+    await expect(
+      as(SARAH, () => db.query(`insert into public.profiles (id) values ($1)`, [ALEX])),
+    ).rejects.toThrow();
+  });
+});

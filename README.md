@@ -23,7 +23,7 @@ Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via 
 ### 1. Supabase
 
 1. Crée un projet sur [supabase.com](https://supabase.com) (offre gratuite).
-2. **SQL Editor** : colle et exécute le contenu de `supabase/migrations/20261217000000_init.sql`.
+2. **SQL Editor** : exécute, dans l'ordre, chaque fichier de `supabase/migrations/`.
    (Ou, avec la CLI : `supabase link` puis `supabase db push`.)
 3. **Authentication > URL Configuration** :
    - *Site URL* : l'URL de production Vercel (ex. `https://discipline.vercel.app`)

@@ -7,11 +7,18 @@ export default async function ProfilePage() {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("display_name, username, height_cm, weight_kg, weekly_goal")
-    .eq("id", auth.user.id)
-    .single();
+  const columns = "display_name, username, height_cm, weight_kg, weekly_goal";
+  let { data: profile, error } = await supabase.from("profiles").select(columns).eq("id", auth.user.id).maybeSingle();
+
+  // Profil absent (compte créé avant la migration) : on le crée.
+  if (!profile && !error) {
+    ({ data: profile, error } = await supabase
+      .from("profiles")
+      .insert({ id: auth.user.id, display_name: auth.user.email?.split("@")[0] ?? "" })
+      .select(columns)
+      .single());
+  }
+  if (error) console.error("profil", error.code, error.message);
 
   return (
     <div className="flex flex-col gap-4">
@@ -19,7 +26,13 @@ export default async function ProfilePage() {
         <h1 className="font-display text-[26px] font-bold tracking-tight">Profil</h1>
         <p className="text-sm text-faint">{auth.user.email}</p>
       </header>
-      {profile && <ProfileForm profile={profile} />}
+      {profile ? (
+        <ProfileForm profile={profile} />
+      ) : (
+        <p role="alert" className="rounded-2xl border border-cardio/40 p-4 text-sm text-cardio">
+          Impossible de charger ton profil ({error?.code ?? "inconnu"} : {error?.message ?? "aucune donnée"}).
+        </p>
+      )}
       <form action="/auth/signout" method="post">
         <button type="submit" className="h-12 w-full rounded-xl border border-line text-muted">
           Se déconnecter
