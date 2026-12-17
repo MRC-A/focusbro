@@ -18,7 +18,7 @@ export default async function HomePage() {
   const since = new Date(startOfWeek(new Date()).getTime() - 52 * 7 * 86_400_000).toISOString();
   const friendsP = friendsList(supabase);
   const [{ data: profile }, { data: workouts }, friends, feed] = await Promise.all([
-    supabase.from("profiles").select("display_name, weekly_goal").eq("id", userId).single(),
+    supabase.from("profiles").select("display_name, username, weekly_goal").eq("id", userId).single(),
     supabase
       .from("workouts")
       .select("id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe")
@@ -58,7 +58,7 @@ export default async function HomePage() {
       <header>
         <p className="text-sm text-faint">{formatDay(new Date())}</p>
         <h1 className="font-display text-[26px] font-bold tracking-tight">
-          Salut {profile?.display_name || "toi"}
+          Salut {profile?.username || profile?.display_name || "toi"}
         </h1>
       </header>
 

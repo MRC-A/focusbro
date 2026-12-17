@@ -191,7 +191,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
           <div key={k.label} className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-3.5">
             <span className="text-xs text-faint">{k.label}</span>
             <span className="font-display text-[22px] font-bold leading-tight">{k.value}</span>
-            <span className={`truncate text-xs ${k.tone === "good" ? "text-accent" : k.tone === "warn" ? "text-warn" : "text-faint"}`}>
+            <span className={`truncate text-xs ${k.tone === "good" ? "text-good" : k.tone === "warn" ? "text-warn" : "text-faint"}`}>
               {k.note}
             </span>
           </div>

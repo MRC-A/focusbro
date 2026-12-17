@@ -13,7 +13,7 @@ import { friendsList, kudosFor, nameOf } from "@/lib/friends/queries";
 import { deleteWorkout, setVisibility } from "../actions";
 
 const VERDICT: Record<Verdict, { label: string; className: string }> = {
-  progres: { label: "Progrès", className: "text-accent" },
+  progres: { label: "Progrès", className: "text-good" },
   stagne: { label: "Stagne", className: "text-warn" },
   recul: { label: "Recul", className: "text-warn" },
   nouveau: { label: "Nouveau", className: "text-faint" },
