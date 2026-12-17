@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { FeedList } from "@/components/FeedList";
 import { friendsFeed, friendsList, weeklyBoard } from "@/lib/friends/queries";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUserId } from "@/lib/supabase/server";
 import { startOfWeek } from "@/lib/workouts/week";
 import { AddFriendForm } from "./AddFriendForm";
 import { InviteButton } from "./InviteButton";
@@ -13,15 +13,16 @@ const card = "flex flex-col gap-3 rounded-[20px] border border-line bg-surface p
 export default async function FriendsPage({ searchParams }: { searchParams: Promise<{ bienvenue?: string }> }) {
   const { bienvenue } = await searchParams;
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) redirect("/login");
+  const userId = await getUserId(supabase);
+  if (!userId) redirect("/login");
 
-  const [friends, board, { data: me }] = await Promise.all([
-    friendsList(supabase),
+  const friendsP = friendsList(supabase);
+  const [friends, feed, board, { data: me }] = await Promise.all([
+    friendsP,
+    friendsFeed(supabase, { userId, friends: friendsP }),
     weeklyBoard(supabase, startOfWeek(new Date())),
-    supabase.from("profiles").select("username, weekly_goal").eq("id", auth.user.id).maybeSingle(),
+    supabase.from("profiles").select("username, weekly_goal").eq("id", userId).maybeSingle(),
   ]);
-  const feed = await friendsFeed(supabase, { userId: auth.user.id, friends });
   const accepted = friends.filter((f) => f.status === "acceptee");
   const incoming = friends.filter((f) => f.status === "en_attente" && !f.requested_by_me);
   const outgoing = friends.filter((f) => f.status === "en_attente" && f.requested_by_me);

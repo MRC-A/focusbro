@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUserId } from "@/lib/supabase/server";
 
 // Lien d'invitation. Sans session, le proxy envoie vers /login puis revient ici.
 export default async function JoinPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) redirect("/login");
+  const userId = await getUserId(supabase);
+  if (!userId) redirect("/login");
   const { data: inviter, error } = /^[a-z0-9]{6,32}$/.test(code)
     ? await supabase.rpc("accept_invite", { invite_code: code })
     : { data: null, error: { message: "invitation invalide" } };
   // Son propre lien : rien à faire.
-  if (!error) redirect(inviter === auth.user.id ? "/amis" : "/amis?bienvenue=1");
+  if (!error) redirect(inviter === userId ? "/amis" : "/amis?bienvenue=1");
 
   return (
     <div className="flex flex-col gap-4">

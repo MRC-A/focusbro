@@ -1,7 +1,7 @@
 import { CATEGORY_TABS, Tabs, parseCategory } from "@/components/Tabs";
 import { formatNumber } from "@/lib/format";
 import { redirect } from "next/navigation";
-import { createClient, getUser } from "@/lib/supabase/server";
+import { createClient, getUserId } from "@/lib/supabase/server";
 import { pace } from "@/lib/workouts/advice";
 import { bestSet, estimated1RM, fmt, formatSet, volume } from "@/lib/workouts/compare";
 import { listWorkouts, recentMuscu } from "@/lib/workouts/queries";
@@ -24,16 +24,16 @@ type Kpi = { label: string; value: string; note: string; tone?: "good" | "warn" 
 export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   const tab = parseCategory((await searchParams).type);
   const supabase = await createClient();
-  const user = await getUser();
-  if (!user) redirect("/login");
+  const userId = await getUserId(supabase);
+  if (!userId) redirect("/login");
   const nowDate = new Date();
   const now = nowDate.getTime();
   const since = new Date(startOfWeek(nowDate).getTime() - 52 * 7 * DAY);
 
   const [{ data: profile }, workouts, muscu] = await Promise.all([
     supabase.from("profiles").select("weekly_goal").maybeSingle(),
-    listWorkouts(supabase, { userId: user.id, since, limit: 1000 }),
-    recentMuscu(supabase, { userId: user.id, since, limit: 400 }),
+    listWorkouts(supabase, { userId, since, limit: 1000 }),
+    recentMuscu(supabase, { userId, since, limit: 400 }),
   ]);
   const goal = profile?.weekly_goal ?? 4;
   const volumeById = new Map(muscu.map((w) => [w.id, volume(w.exercises)]));

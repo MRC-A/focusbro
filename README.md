@@ -81,7 +81,7 @@ L'app expose un serveur MCP sur `/api/mcp`. Claude s'y connecte avec le compte d
 | `bilan_seance` | détail d'une séance + comparaison avec la dernière fois |
 | `historique_exercice` | dernières perfs d'un exercice, 1RM estimé |
 | `enregistrer_seance` | enregistre une séance muscu ou cardio, renvoie le bilan |
-| `importer_sorties_strava` | ajoute des sorties lues avec le connecteur Strava de Claude, sans doublon |
+| `importer_sorties_strava` | ajoute des sorties lues avec le connecteur Strava de Claude, sans doublon (date, sport, durée, distance uniquement) |
 | `amis_et_classement` | classement de la semaine, demandes d'amis, séances partagées par les amis |
 | `supprimer_seance` | supprime une séance |
 

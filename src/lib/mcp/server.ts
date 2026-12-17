@@ -86,7 +86,9 @@ export function createMcpServer(ctx: Ctx) {
         "FocusBro est l'app de suivi sportif de l'utilisateur : séances Muscu (exercices, séries, charges) et Cardio " +
         "(course, padel, foot, vélo…). Les jours de repos ne sont jamais enregistrés. Avant de dire « progrès » ou « recul », " +
         "appuie-toi sur le champ `comparaison` renvoyé par enregistrer_seance ou bilan_seance. Pour importer des sorties Strava, " +
-        "lis-les avec le connecteur Strava puis utilise importer_sorties_strava (sans doublon grâce à l'ID Strava).",
+        "lis-les avec le connecteur Strava puis utilise importer_sorties_strava (sans doublon grâce à l'ID Strava). " +
+        "Strava ne sert qu'à remplir les métriques de FocusBro : date, sport, durée et distance (l'allure en découle). " +
+        "Si l'utilisateur envoie une capture d'écran d'un récap (Strava ou autre), lis-y ces valeurs, montre-les-lui, puis utilise enregistrer_seance.",
     },
   );
 
@@ -259,7 +261,7 @@ export function createMcpServer(ctx: Ctx) {
     {
       title: "Importer des sorties Strava",
       description:
-        "Ajoute des activités lues avec le connecteur Strava comme séances Cardio. L'ID Strava évite les doublons : une activité déjà importée est mise à jour, pas dupliquée. " +
+        "Ajoute des activités lues avec le connecteur Strava comme séances Cardio. Seules la date, le sport, la durée et la distance sont gardées (l'allure en découle) : n'envoie rien d'autre. L'ID Strava évite les doublons : une activité déjà importée est mise à jour, pas dupliquée. " +
         `Correspondance des sports Strava : ${CARDIO_HELP} Les séances de musculation Strava ne passent pas par ici : utilise enregistrer_seance avec le détail des séries.`,
       inputSchema: {
         sorties: z
@@ -267,14 +269,9 @@ export function createMcpServer(ctx: Ctx) {
             z.object({
               strava_id: z.union([z.string(), z.number()]).transform(String),
               type_cardio: z.enum(CARDIO_TYPES),
-              titre: z.string().max(120).optional(),
               date: z.iso.datetime({ offset: true }),
               duree_min: z.number().min(0).max(1440).describe("Temps de déplacement en minutes"),
               distance_km: z.number().min(0).max(1000).optional(),
-              denivele_m: z.number().min(0).max(20000).optional(),
-              fc_moy: z.number().min(30).max(250).optional(),
-              rpe: z.number().int().min(1).max(10).optional(),
-              notes: z.string().max(4000).optional(),
             }),
           )
           .min(1)
@@ -298,14 +295,9 @@ export function createMcpServer(ctx: Ctx) {
         const payload = {
           category: "cardio" as const,
           cardio_type: s.type_cardio,
-          title: s.titre,
           performed_at: s.date,
           duration_min: Math.round(s.duree_min),
           distance_km: s.distance_km,
-          elevation_m: s.denivele_m === undefined ? undefined : Math.round(s.denivele_m),
-          avg_hr: s.fc_moy === undefined ? undefined : Math.round(s.fc_moy),
-          rpe: s.rpe,
-          notes: s.notes,
           source: "strava" as const,
           external_id: s.strava_id,
           visibility: visibilite,
@@ -340,10 +332,11 @@ export function createMcpServer(ctx: Ctx) {
       annotations: { readOnlyHint: true },
     },
     async () => {
-      const friends = await friendsList(ctx.supabase);
-      const [board, feed] = await Promise.all([
+      const friendsP = friendsList(ctx.supabase);
+      const [friends, board, feed] = await Promise.all([
+        friendsP,
         weeklyBoard(ctx.supabase, startOfWeek(new Date())),
-        friendsFeed(ctx.supabase, { userId: ctx.userId, friends, days: 7, limit: 30 }),
+        friendsFeed(ctx.supabase, { userId: ctx.userId, friends: friendsP, days: 7, limit: 30 }),
       ]);
       return text({
         classement_semaine: board.map((r) => ({ nom: r.is_me ? "moi" : r.display_name || r.username, seances: r.sessions })),
