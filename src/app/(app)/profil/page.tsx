@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { parseEquipment } from "@/lib/workouts/loads";
+import { EquipmentForm } from "./EquipmentForm";
 import { ProfileForm } from "./ProfileForm";
 
 export default async function ProfilePage() {
@@ -10,7 +12,7 @@ export default async function ProfilePage() {
   if (!auth?.claims) redirect("/login");
   const user = { id: auth.claims.sub, email: auth.claims.email as string | undefined };
 
-  const columns = "display_name, username, height_cm, weight_kg, weekly_goal";
+  const columns = "display_name, username, height_cm, weight_kg, weekly_goal, equipment";
   let { data: profile, error } = await supabase.from("profiles").select(columns).eq("id", user.id).maybeSingle();
 
   // Profil absent (compte créé avant la migration) : on le crée.
@@ -30,7 +32,10 @@ export default async function ProfilePage() {
         <p className="text-sm text-faint">{user.email}</p>
       </header>
       {profile ? (
-        <ProfileForm profile={profile} />
+        <>
+          <ProfileForm profile={profile} />
+          <EquipmentForm equipment={parseEquipment(profile.equipment)} />
+        </>
       ) : (
         <p role="alert" className="rounded-2xl border border-warn/40 p-4 text-sm text-warn">
           Impossible de charger ton profil ({error?.code ?? "inconnu"} : {error?.message ?? "aucune donnée"}).

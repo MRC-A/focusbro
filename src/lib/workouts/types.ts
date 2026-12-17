@@ -1,7 +1,8 @@
+import type { LoadType } from "./loads";
 import type { CardioType } from "./schema";
 
 export type SetRow = { reps: number; weight_kg: number | null };
-export type ExerciseRow = { name: string; sets: SetRow[] };
+export type ExerciseRow = { name: string; sets: SetRow[]; load_type?: LoadType | null };
 
 export type WorkoutSummary = {
   id: string;

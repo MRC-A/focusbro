@@ -5,6 +5,7 @@ import { bestSet, estimated1RM, formatSet, normalizeExerciseName, setCount, volu
 import { nextTimeAdvice } from "@/lib/workouts/advice";
 import { getWorkout, listWorkouts, recentMuscu, workoutReport, type Supabase } from "@/lib/workouts/queries";
 import { CARDIO_TYPES, workoutInputSchema } from "@/lib/workouts/schema";
+import { LOAD_TYPES, describeEquipment, equipmentSchema, feasibleLoads, parseEquipment } from "@/lib/workouts/loads";
 import { streakWeeks } from "@/lib/workouts/stats";
 import { startOfWeek } from "@/lib/workouts/week";
 import type { WorkoutDetail } from "@/lib/workouts/types";
@@ -43,7 +44,7 @@ function summarize(w: WorkoutDetail) {
     ...base,
     volume_kg: round(volume(w.exercises), 0),
     series: setCount(w.exercises),
-    exercices: w.exercises.map((e) => ({ nom: e.name, series: e.sets.map((s) => ({ reps: s.reps, kg: s.weight_kg })) })),
+    exercices: w.exercises.map((e) => ({ nom: e.name, type_charge: e.load_type ?? undefined, series: e.sets.map((s) => ({ reps: s.reps, kg: s.weight_kg })) })),
   };
 }
 
@@ -70,6 +71,11 @@ const setShape = z.object({
   kg: z.number().min(0).max(1000).nullish().describe("Charge totale en kg ; vide ou null = poids du corps"),
 });
 
+const loadTypeShape = z
+  .enum(LOAD_TYPES)
+  .optional()
+  .describe("barre (kg = total avec la barre), halteres (kg = par haltère), pdc (kg = lest éventuel), autre (machine, poulie…)");
+
 const CARDIO_HELP =
   "course (Run, TrailRun, VirtualRun), velo (Ride, VirtualRide, MountainBikeRide), padel (Padel), foot (Soccer), " +
   "natation (Swim), marche (Walk), randonnee (Hike), autre (tout le reste).";
@@ -85,7 +91,8 @@ export function createMcpServer(ctx: Ctx) {
         "lis-les avec le connecteur Strava puis utilise importer_sorties_strava (sans doublon grâce à l'ID Strava). " +
         "Strava ne sert qu'à remplir les métriques de FocusBro : date, sport, durée et distance (l'allure en découle). " +
         "Si l'utilisateur envoie une capture d'écran d'un récap (Strava ou autre), lis-y ces valeurs, montre-les-lui, puis utilise enregistrer_seance. " +
-        "Pour préparer une séance à l'avance, regarde d'abord l'historique (historique_exercice, lister_seances), propose la séance à l'utilisateur, " +
+        "Pour préparer une séance à l'avance, regarde d'abord l'historique (historique_exercice, lister_seances) et le matériel (profil_et_semaine → materiel), " +
+        "ne propose que des charges faisables avec ses disques, propose la séance à l'utilisateur, " +
         "puis enregistre-la avec preparer_seance : elle apparaît sur l'accueil de l'app et il la lance avec le formulaire pré-rempli. " +
         "Une séance prévue n'est pas une séance faite : ne l'enregistre jamais avec enregistrer_seance.",
     },
@@ -101,7 +108,7 @@ export function createMcpServer(ctx: Ctx) {
     async () => {
       const { data: profile } = await ctx.supabase
         .from("profiles")
-        .select("display_name, height_cm, weight_kg, weekly_goal")
+        .select("display_name, height_cm, weight_kg, weekly_goal, equipment")
         .eq("id", ctx.userId)
         .maybeSingle();
       const since = new Date(startOfWeek(new Date()).getTime() - 52 * 7 * 86_400_000);
@@ -110,8 +117,24 @@ export function createMcpServer(ctx: Ctx) {
       const thisWeek = workouts.filter((w) => new Date(w.performed_at).getTime() >= weekStart);
       const goal = profile?.weekly_goal ?? 4;
       const last = (c: "muscu" | "cardio") => workouts.find((w) => w.category === c);
+      const equipment = parseEquipment(profile?.equipment);
       return text({
-        profil: profile,
+        profil: profile
+          ? {
+              display_name: profile.display_name,
+              height_cm: profile.height_cm,
+              weight_kg: profile.weight_kg,
+              weekly_goal: profile.weekly_goal,
+            }
+          : null,
+        materiel: equipment
+          ? {
+              ...equipment,
+              resume: describeEquipment(equipment),
+              regle:
+                "Barre : total = barre + 2 × disques d'un côté (la moitié du stock par côté). Haltères : charge par haltère = poignée + 2 × disques d'un côté, la paire se partageant le stock (un quart par côté). Ne propose que des charges faisables et donne le chargement par côté.",
+            }
+          : null,
         semaine: {
           debut: new Date(weekStart).toISOString(),
           seances: thisWeek.length,
@@ -220,7 +243,7 @@ export function createMcpServer(ctx: Ctx) {
         rpe: z.number().int().min(1).max(10).optional().describe("Intensité ressentie de 1 à 10"),
         notes: z.string().max(4000).optional(),
         exercices: z
-          .array(z.object({ nom: z.string().min(1).max(80), series: z.array(setShape).min(1).max(50) }))
+          .array(z.object({ nom: z.string().min(1).max(80), type_charge: loadTypeShape, series: z.array(setShape).min(1).max(50) }))
           .max(30)
           .optional(),
       },
@@ -238,7 +261,12 @@ export function createMcpServer(ctx: Ctx) {
         rpe: a.rpe,
         notes: a.notes,
         source: "claude",
-        exercises: a.exercices?.map((e) => ({ name: e.nom, sets: e.series.map((s) => ({ reps: s.reps, weight_kg: s.kg ?? null })) })) ?? [],
+        exercises:
+          a.exercices?.map((e) => ({
+            name: e.nom,
+            load_type: e.type_charge,
+            sets: e.series.map((s) => ({ reps: s.reps, weight_kg: s.kg ?? null })),
+          })) ?? [],
       });
       if (!parsed.success) {
         const i = parsed.error.issues[0];
@@ -358,7 +386,7 @@ export function createMcpServer(ctx: Ctx) {
     duree_min: p.duration_min,
     distance_km: p.distance_km,
     notes: p.notes || undefined,
-    exercices: p.category === "muscu" ? p.exercises.map((e) => ({ nom: e.name, notes: e.notes, series: e.sets.map((s) => ({ reps: s.reps, kg: s.weight_kg })) })) : undefined,
+    exercices: p.category === "muscu" ? p.exercises.map((e) => ({ nom: e.name, notes: e.notes, type_charge: e.load_type ?? undefined, series: e.sets.map((s) => ({ reps: s.reps, kg: s.weight_kg })) })) : undefined,
     lien: `${ctx.appUrl}/seance/nouvelle/${p.category}?plan=${p.id}`,
   });
 
@@ -386,6 +414,7 @@ export function createMcpServer(ctx: Ctx) {
             z.object({
               nom: z.string().min(1).max(80),
               notes: z.string().max(1000).optional().describe("Ex. : 2 × 5 kg + 1 kg par côté, repos 2 min"),
+              type_charge: loadTypeShape,
               series: z.array(setShape).min(1).max(50),
             }),
           )
@@ -402,7 +431,7 @@ export function createMcpServer(ctx: Ctx) {
         duration_min: a.duree_min,
         distance_km: a.distance_km,
         notes: a.notes,
-        exercises: a.exercices?.map((e) => ({ name: e.nom, notes: e.notes, sets: e.series.map((s) => ({ reps: s.reps, weight_kg: s.kg ?? null })) })),
+        exercises: a.exercices?.map((e) => ({ name: e.nom, notes: e.notes, load_type: e.type_charge, sets: e.series.map((s) => ({ reps: s.reps, weight_kg: s.kg ?? null })) })),
       });
       if (!parsed.success) {
         const i = parsed.error.issues[0];
@@ -456,6 +485,47 @@ export function createMcpServer(ctx: Ctx) {
         .select("id, title, planned_for");
       if (error) return fail(`Suppression impossible : ${error.message}`);
       return data?.length ? text({ supprimee: data[0] }) : fail("Séance prévue introuvable.");
+    },
+  );
+
+  server.registerTool(
+    "enregistrer_materiel",
+    {
+      title: "Enregistrer le matériel",
+      description:
+        "Enregistre (en remplaçant l'ancien) le matériel de musculation de l'utilisateur : poids de la barre à vide, d'un haltère à vide, " +
+        "et la liste des disques avec leur nombre TOTAL (tous côtés confondus, ex. 4 disques de 10 kg). " +
+        "L'app s'en sert pour ne proposer que des charges faisables et afficher le chargement par côté. Montre le matériel à l'utilisateur avant de l'enregistrer.",
+      inputSchema: {
+        barre_kg: z.number().min(0).max(50).nullable().describe("Barre à vide en kg ; null si pas de barre"),
+        haltere_kg: z.number().min(0).max(30).nullable().describe("Un haltère à vide (poignée) en kg ; null si pas d'haltères"),
+        disques: z
+          .array(z.object({ kg: z.number().positive().max(50), nombre: z.number().int().min(1).max(40) }))
+          .min(1)
+          .max(12),
+      },
+      annotations: { idempotentHint: true },
+    },
+    async ({ barre_kg, haltere_kg, disques }) => {
+      const parsed = equipmentSchema.safeParse({
+        bar_kg: barre_kg,
+        dumbbell_kg: haltere_kg,
+        plates: disques.map((d) => ({ kg: d.kg, count: d.nombre })).sort((a, b) => b.kg - a.kg),
+      });
+      if (!parsed.success) return fail(`Matériel invalide : ${parsed.error.issues[0]?.message}`);
+      const { error } = await ctx.supabase.from("profiles").update({ equipment: parsed.data }).eq("id", ctx.userId);
+      if (error) return fail(`Enregistrement impossible : ${error.message}`);
+      const range = (t: "barre" | "halteres") => {
+        const l = feasibleLoads(parsed.data, t);
+        return l && l.length ? `${l[0]} à ${l.at(-1)} kg (${l.length} charges possibles)` : null;
+      };
+      return text({
+        enregistre: true,
+        materiel: describeEquipment(parsed.data),
+        charges_barre: parsed.data.bar_kg !== null ? range("barre") : null,
+        charges_par_haltere: parsed.data.dumbbell_kg !== null ? range("halteres") : null,
+        lien: `${ctx.appUrl}/profil`,
+      });
     },
   );
 

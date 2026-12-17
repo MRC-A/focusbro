@@ -17,6 +17,7 @@ describe("serveur MCP", () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       "amis_et_classement",
       "bilan_seance",
+      "enregistrer_materiel",
       "enregistrer_seance",
       "historique_exercice",
       "importer_sorties_strava",
@@ -106,6 +107,55 @@ describe("serveur MCP", () => {
     const res = await client.callTool({ name: "preparer_seance", arguments: { date: "2026-12-18", categorie: "muscu" } });
     expect(res.isError).toBe(true);
     expect(from).not.toHaveBeenCalled();
+  });
+
+  it("transmet le type de charge des exercices", async () => {
+    const { createMcpServer } = await import("@/lib/mcp/server");
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: "stop" } });
+    const server = createMcpServer({ supabase: { rpc } as never, userId: "u", appUrl: "https://app.test" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    await client.callTool({
+      name: "enregistrer_seance",
+      arguments: { categorie: "muscu", exercices: [{ nom: "Développé couché haltères", type_charge: "halteres", series: [{ reps: 6, kg: 28 }] }] },
+    });
+    expect(rpc.mock.calls[0][1].payload.exercises[0]).toEqual({
+      name: "Développé couché haltères",
+      load_type: "halteres",
+      sets: [{ reps: 6, weight_kg: 28 }],
+    });
+  });
+
+  it("enregistre le matériel dans le profil", async () => {
+    const { createMcpServer } = await import("@/lib/mcp/server");
+    const eq = vi.fn(async () => ({ error: null }));
+    const update = vi.fn(() => ({ eq }));
+    const from = vi.fn(() => ({ update }));
+    const server = createMcpServer({ supabase: { from } as never, userId: "u", appUrl: "https://app.test" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const res = await client.callTool({
+      name: "enregistrer_materiel",
+      arguments: {
+        barre_kg: 8.7,
+        haltere_kg: 2,
+        disques: [{ kg: 1, nombre: 4 }, { kg: 10, nombre: 4 }, { kg: 5, nombre: 4 }, { kg: 2, nombre: 8 }],
+      },
+    });
+    expect(from).toHaveBeenCalledWith("profiles");
+    expect(update).toHaveBeenCalledWith({
+      equipment: {
+        bar_kg: 8.7,
+        dumbbell_kg: 2,
+        plates: [{ kg: 10, count: 4 }, { kg: 5, count: 4 }, { kg: 2, count: 8 }, { kg: 1, count: 4 }],
+      },
+    });
+    expect(eq).toHaveBeenCalledWith("id", "u");
+    const body = JSON.parse((res.content as { text: string }[])[0].text);
+    expect(body.charges_barre).toBe("8.7 à 88.7 kg (41 charges possibles)");
+    expect(body.charges_par_haltere).toBe("2 à 42 kg (21 charges possibles)");
   });
 
   it("ne garde que date, sport, durée et distance des sorties Strava", async () => {

@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUserId } from "@/lib/supabase/server";
+import { equipmentSchema } from "@/lib/workouts/loads";
 
 export type ProfileState = { status: "idle" | "saved" | "error"; message?: string };
 
@@ -32,6 +33,24 @@ export async function saveProfile(_prev: ProfileState, formData: FormData): Prom
   if (error?.code === "23505") return { status: "error", message: "Ce pseudo est déjà pris." };
   if (error) return { status: "error", message: "Enregistrement impossible." };
 
+  revalidatePath("/", "layout");
+  return { status: "saved" };
+}
+
+export type EquipmentState = { status: "idle" | "saved" | "error"; message?: string };
+
+export async function saveEquipment(raw: unknown): Promise<EquipmentState> {
+  const parsed = equipmentSchema.safeParse(raw);
+  if (!parsed.success) return { status: "error", message: "Valeurs invalides : vérifie les poids et les quantités." };
+  const plates = parsed.data.plates.filter((p) => p.count > 0).sort((a, b) => b.kg - a.kg);
+
+  const supabase = await createClient();
+  const userId = await getUserId(supabase);
+  if (!userId) return { status: "error", message: "Session expirée, reconnecte-toi." };
+
+  const equipment = plates.length ? { ...parsed.data, plates } : null;
+  const { error } = await supabase.from("profiles").update({ equipment }).eq("id", userId);
+  if (error) return { status: "error", message: "Enregistrement impossible." };
   revalidatePath("/", "layout");
   return { status: "saved" };
 }
