@@ -54,6 +54,34 @@ describe("serveur MCP", () => {
     });
   });
 
+  it("ne garde que date, sport, durée et distance des sorties Strava", async () => {
+    const { createMcpServer } = await import("@/lib/mcp/server");
+    const rpc = vi.fn().mockResolvedValue({ data: "id-1", error: null });
+    const chain = { select: () => chain, eq: () => chain, in: async () => ({ data: [] }) };
+    const server = createMcpServer({ supabase: { rpc, from: () => chain } as never, userId: "u", appUrl: "https://app.test" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    await client.callTool({
+      name: "importer_sorties_strava",
+      arguments: {
+        sorties: [
+          { strava_id: 42, type_cardio: "course", date: "2026-12-16T18:00:00+01:00", duree_min: 41.6, distance_km: 8.1, fc_moy: 162, titre: "Footing" },
+        ],
+      },
+    });
+    const { payload } = rpc.mock.calls[0][1];
+    expect(payload).toEqual({
+      category: "cardio",
+      cardio_type: "course",
+      performed_at: "2026-12-16T18:00:00+01:00",
+      duration_min: 42,
+      distance_km: 8.1,
+      source: "strava",
+      external_id: "42",
+    });
+  });
+
   it("répond 401 avec les métadonnées OAuth sans jeton", async () => {
     const { POST } = await import("@/app/api/mcp/route");
     const res = await POST(new Request("https://app.test/api/mcp", { method: "POST", headers: { host: "app.test" } }));
