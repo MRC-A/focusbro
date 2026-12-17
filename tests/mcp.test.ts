@@ -108,6 +108,24 @@ describe("serveur MCP", () => {
     expect(from).not.toHaveBeenCalled();
   });
 
+  it("transmet le type de charge des exercices", async () => {
+    const { createMcpServer } = await import("@/lib/mcp/server");
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: "stop" } });
+    const server = createMcpServer({ supabase: { rpc } as never, userId: "u", appUrl: "https://app.test" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    await client.callTool({
+      name: "enregistrer_seance",
+      arguments: { categorie: "muscu", exercices: [{ nom: "Développé couché haltères", type_charge: "halteres", series: [{ reps: 6, kg: 28 }] }] },
+    });
+    expect(rpc.mock.calls[0][1].payload.exercises[0]).toEqual({
+      name: "Développé couché haltères",
+      load_type: "halteres",
+      sets: [{ reps: 6, weight_kg: 28 }],
+    });
+  });
+
   it("ne garde que date, sport, durée et distance des sorties Strava", async () => {
     const { createMcpServer } = await import("@/lib/mcp/server");
     const rpc = vi.fn().mockResolvedValue({ data: "id-1", error: null });

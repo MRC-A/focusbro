@@ -2,21 +2,23 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { compareWorkout, normalizeExerciseName } from "./compare";
+import type { LoadType } from "./loads";
 import type { ExerciseRow, SetRow, WorkoutDetail, WorkoutSummary } from "./types";
 
 export type Supabase = SupabaseClient<Database>;
 
 const SUMMARY = "id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe";
 const DETAIL = `${SUMMARY}, user_id, elevation_m, avg_hr, notes, source,
-  workout_exercises(name, position, exercise_sets(reps, weight_kg, position))`;
+  workout_exercises(name, position, load_type, exercise_sets(reps, weight_kg, position))`;
 
-type RawExercise = { name: string; position: number; exercise_sets: (SetRow & { position: number })[] };
+type RawExercise = { name: string; position: number; load_type: LoadType | null; exercise_sets: (SetRow & { position: number })[] };
 
 function toExercises(raw: RawExercise[] | null | undefined): ExerciseRow[] {
   return [...(raw ?? [])]
     .sort((a, b) => a.position - b.position)
     .map((e) => ({
       name: e.name,
+      load_type: e.load_type ?? null,
       sets: [...e.exercise_sets]
         .sort((a, b) => a.position - b.position)
         .map((s) => ({ reps: s.reps, weight_kg: s.weight_kg === null ? null : Number(s.weight_kg) })),
@@ -56,7 +58,7 @@ export async function recentMuscu(
 ) {
   let q = supabase
     .from("workouts")
-    .select(`id, title, performed_at, duration_min, workout_exercises(name, position, exercise_sets(reps, weight_kg, position))`)
+    .select(`id, title, performed_at, duration_min, workout_exercises(name, position, load_type, exercise_sets(reps, weight_kg, position))`)
     .eq("user_id", opts.userId)
     .eq("category", "muscu")
     .order("performed_at", { ascending: false })

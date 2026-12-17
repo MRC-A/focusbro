@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Supabase } from "./queries";
+import { LOAD_TYPES, type LoadType } from "./loads";
 import { CARDIO_TYPES, type CardioType } from "./schema";
 
 const planSetSchema = z.object({
@@ -10,6 +11,7 @@ const planSetSchema = z.object({
 const planExerciseSchema = z.object({
   name: z.string().trim().min(1).max(80),
   notes: z.string().max(1000).optional(),
+  load_type: z.enum(LOAD_TYPES).nullish(),
   sets: z.array(planSetSchema).min(1).max(50),
 });
 
@@ -36,7 +38,7 @@ export const planInputSchema = z
 
 export type PlanInput = z.infer<typeof planInputSchema>;
 
-export type PlanExercise = { name: string; notes?: string; sets: { reps: number; weight_kg: number | null }[] };
+export type PlanExercise = { name: string; notes?: string; load_type?: LoadType | null; sets: { reps: number; weight_kg: number | null }[] };
 
 export type Plan = {
   id: string;
@@ -66,6 +68,7 @@ export function planRow(p: PlanInput) {
         ? p.exercises.map((e) => ({
             name: e.name,
             ...(e.notes ? { notes: e.notes } : {}),
+            ...(e.load_type ? { load_type: e.load_type } : {}),
             sets: e.sets.map((s) => ({ reps: s.reps, weight_kg: s.weight_kg ?? null })),
           }))
         : [],

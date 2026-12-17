@@ -19,6 +19,7 @@ export type Database = {
           height_cm: number | null;
           weight_kg: number | null;
           weekly_goal: number;
+          equipment: Json | null;
           created_at: string;
           updated_at: string;
         };
@@ -29,6 +30,7 @@ export type Database = {
           height_cm?: number | null;
           weight_kg?: number | null;
           weekly_goal?: number;
+          equipment?: Json | null;
         };
         Update: {
           display_name?: string;
@@ -36,6 +38,7 @@ export type Database = {
           height_cm?: number | null;
           weight_kg?: number | null;
           weekly_goal?: number;
+          equipment?: Json | null;
         };
         Relationships: [];
       };
@@ -70,8 +73,16 @@ export type Database = {
           position: number;
           name: string;
           notes: string;
+          load_type: "barre" | "halteres" | "pdc" | "autre" | null;
         };
-        Insert: { workout_id: string; position: number; name: string; notes?: string; user_id?: string };
+        Insert: {
+          workout_id: string;
+          position: number;
+          name: string;
+          notes?: string;
+          load_type?: "barre" | "halteres" | "pdc" | "autre" | null;
+          user_id?: string;
+        };
         Update: Partial<Database["public"]["Tables"]["workout_exercises"]["Row"]>;
         Relationships: [
           {

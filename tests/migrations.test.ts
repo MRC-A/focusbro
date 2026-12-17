@@ -274,3 +274,36 @@ describe("séances prévues", () => {
     expect(r.rows[0].done_workout_id).toBeNull();
   });
 });
+
+describe("matériel et type de charge", () => {
+  it("garde le type de charge de chaque exercice", async () => {
+    const payload = {
+      category: "muscu",
+      exercises: [
+        { name: "Rowing barre", load_type: "barre", sets: [{ reps: 10, weight_kg: 32.7 }] },
+        { name: "Pompes", sets: [{ reps: 20 }] },
+      ],
+    };
+    const id = await as(ALEX, async () => (await db.query<{ id: string }>(`select public.save_workout($1) as id`, [JSON.stringify(payload)])).rows[0].id);
+    const r = await db.query<{ name: string; load_type: string | null }>(
+      `select name, load_type from public.workout_exercises where workout_id = $1 order by position`,
+      [id],
+    );
+    expect(r.rows).toEqual([
+      { name: "Rowing barre", load_type: "barre" },
+      { name: "Pompes", load_type: null },
+    ]);
+  });
+
+  it("refuse un type de charge inconnu", async () => {
+    const payload = { category: "muscu", exercises: [{ name: "X", load_type: "kettlebell", sets: [{ reps: 1 }] }] };
+    await expect(as(ALEX, () => db.query(`select public.save_workout($1)`, [JSON.stringify(payload)]))).rejects.toThrow(/load_type/);
+  });
+
+  it("enregistre le matériel dans son profil", async () => {
+    const eq = { bar_kg: 8.7, dumbbell_kg: 2, plates: [{ kg: 10, count: 4 }] };
+    await as(ALEX, () => db.query(`update public.profiles set equipment = $1 where id = $2`, [JSON.stringify(eq), ALEX]));
+    const r = await db.query<{ equipment: unknown }>(`select equipment from public.profiles where id = $1`, [ALEX]);
+    expect(r.rows[0].equipment).toEqual(eq);
+  });
+});

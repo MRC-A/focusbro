@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { lastSetsByExercise, recentMuscu } from "@/lib/workouts/queries";
 import { getPlan } from "@/lib/workouts/plans";
+import { normalizeExerciseName } from "@/lib/workouts/compare";
+import { parseEquipment, type LoadType } from "@/lib/workouts/loads";
 import { MuscuLogger } from "./MuscuLogger";
 
 export default async function NewMuscuPage({ searchParams }: { searchParams: Promise<{ depuis?: string; plan?: string }> }) {
@@ -11,13 +13,21 @@ export default async function NewMuscuPage({ searchParams }: { searchParams: Pro
   const supabase = await createClient();
   const userId = await getUserId(supabase);
   if (!userId) redirect("/login");
-  const [recent, plan] = await Promise.all([
+  const [recent, plan, { data: profile }] = await Promise.all([
     recentMuscu(supabase, { userId, limit: 80 }),
     planId && /^[0-9a-f-]{36}$/i.test(planId) ? getPlan(supabase, planId) : null,
+    supabase.from("profiles").select("equipment").eq("id", userId).maybeSingle(),
   ]);
   const planned = plan && plan.category === "muscu" && !plan.done_workout_id ? plan : null;
 
   const lastSets = Object.fromEntries(lastSetsByExercise(recent));
+  // Dernier type de charge utilisé pour chaque exercice.
+  const loadTypes: Record<string, LoadType> = {};
+  for (const w of recent)
+    for (const e of w.exercises) {
+      const key = normalizeExerciseName(e.name);
+      if (e.load_type && !(key in loadTypes)) loadTypes[key] = e.load_type;
+    }
   const knownExercises = [...new Map(recent.flatMap((w) => w.exercises.map((e) => [e.name.toLowerCase(), e.name]))).values()];
 
   // Modèles : la dernière séance de chaque nom.
@@ -70,6 +80,8 @@ export default async function NewMuscuPage({ searchParams }: { searchParams: Pro
         planId={planned?.id}
         lastSets={lastSets}
         knownExercises={knownExercises}
+        loadTypes={loadTypes}
+        equipment={parseEquipment(profile?.equipment)}
       />
     </div>
   );

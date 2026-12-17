@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LOAD_TYPES } from "./loads";
 
 export const CARDIO_TYPES = ["course", "padel", "foot", "velo", "natation", "marche", "randonnee", "autre"] as const;
 export type CardioType = (typeof CARDIO_TYPES)[number];
@@ -23,6 +24,7 @@ const setSchema = z.object({
 const exerciseSchema = z.object({
   name: z.string().trim().min(1).max(80),
   notes: z.string().max(1000).optional(),
+  load_type: z.enum(LOAD_TYPES).nullish(),
   sets: z.array(setSchema).max(50),
 });
 
