@@ -14,8 +14,8 @@ Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via 
 ## Feuille de route
 
 1. **Fondations** : comptes, schéma Muscu / Cardio, accueil et profil
-2. **Saisie, historique et progrès** ← *ici*
-3. Serveur MCP pour Claude (enregistrer, lire l'historique, importer des sorties Strava)
+2. **Saisie, historique et progrès**
+3. **Serveur MCP pour Claude** (enregistrer, lire l'historique, importer des sorties Strava) ← *ici*
 4. Amis et partage
 
 ## Mise en route
@@ -62,3 +62,26 @@ npm run typecheck
 `save_workout(payload jsonb)` enregistre une séance complète en une transaction. Une séance avec le même couple `source` + `external_id` (ex. un ID d'activité Strava) est mise à jour au lieu d'être dupliquée.
 
 Les jours de repos ne sont jamais enregistrés : un jour sans séance est un jour de repos.
+
+## Connecter Claude (serveur MCP)
+
+L'app expose un serveur MCP sur `/api/mcp`. Claude s'y connecte avec le compte de chaque utilisateur, via le serveur OAuth 2.1 de Supabase : chacun n'accède qu'à ses propres séances.
+
+| Outil | Rôle |
+| --- | --- |
+| `profil_et_semaine` | profil, séances de la semaine, série de semaines à l'objectif |
+| `lister_seances` | séances des N derniers jours |
+| `bilan_seance` | détail d'une séance + comparaison avec la dernière fois |
+| `historique_exercice` | dernières perfs d'un exercice, 1RM estimé |
+| `enregistrer_seance` | enregistre une séance muscu ou cardio, renvoie le bilan |
+| `importer_sorties_strava` | ajoute des sorties lues avec le connecteur Strava de Claude, sans doublon |
+| `supprimer_seance` | supprime une séance |
+
+### Configuration Supabase (une fois)
+
+1. **Authentication > OAuth Server** : active le serveur OAuth, active **Dynamic client registration**, et mets **Authorization path** à `/oauth/consent`.
+2. **Authentication > URL Configuration** : la *Site URL* doit être l'URL de production (l'écran d'autorisation s'ouvre sur `Site URL + /oauth/consent`).
+
+### Dans Claude
+
+**Paramètres > Connecteurs > Ajouter un connecteur personnalisé**, nom `Discipline`, URL `https://<ton-domaine>/api/mcp`. Claude ouvre l'écran d'autorisation de l'app : connecte-toi et clique **Autoriser**.

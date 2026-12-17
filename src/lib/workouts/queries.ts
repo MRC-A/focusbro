@@ -1,9 +1,10 @@
 import "server-only";
-import { createClient } from "@/lib/supabase/server";
-import { normalizeExerciseName } from "./compare";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database.types";
+import { compareWorkout, normalizeExerciseName } from "./compare";
 import type { ExerciseRow, SetRow, WorkoutDetail, WorkoutSummary } from "./types";
 
-type Supabase = Awaited<ReturnType<typeof createClient>>;
+export type Supabase = SupabaseClient<Database>;
 
 const SUMMARY = "id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe";
 const DETAIL = `${SUMMARY}, elevation_m, avg_hr, notes, source,
@@ -72,4 +73,11 @@ export function lastSetsByExercise(workouts: { exercises: ExerciseRow[] }[]): Ma
     }
   }
   return map;
+}
+
+/** Comparaison exercice par exercice avec les séances précédentes (bilan de séance). */
+export async function workoutReport(supabase: Supabase, w: WorkoutDetail) {
+  if (w.category !== "muscu") return [];
+  const previous = await recentMuscu(supabase, { before: w.performed_at, limit: 60 });
+  return compareWorkout(w.exercises, lastSetsByExercise(previous));
 }
