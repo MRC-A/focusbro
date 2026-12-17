@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { CATEGORY_TABS, Tabs, parseCategory } from "@/components/Tabs";
+import { ProgressChart } from "@/components/ProgressChart";
+import { exerciseProgress, practicedExercises } from "@/lib/workouts/progress";
 import { formatNumber } from "@/lib/format";
 import { redirect } from "next/navigation";
 import { createClient, getUserId } from "@/lib/supabase/server";
@@ -21,8 +24,9 @@ function daysAgo(iso: string | undefined, now: number) {
 
 type Kpi = { label: string; value: string; note: string; tone?: "good" | "warn" };
 
-export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
-  const tab = parseCategory((await searchParams).type);
+export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ type?: string; exo?: string }> }) {
+  const params = await searchParams;
+  const tab = parseCategory(params.type);
   const supabase = await createClient();
   const userId = await getUserId(supabase);
   if (!userId) redirect("/login");
@@ -129,25 +133,37 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
             .flatMap((w) => w.exercises.map((e) => ({ ...e, at: w.performed_at })))
             .reduce((m, e) => {
               const key = e.name.toLowerCase();
-              const cur = m.get(key) ?? { name: e.name, count: 0, sets: [] as typeof e.sets, lastAt: e.at };
+              const cur = m.get(key) ?? { name: e.name, count: 0, sets: [] as typeof e.sets, lastAt: e.at, loadType: e.load_type ?? null };
               cur.count++;
+              cur.loadType ??= e.load_type ?? null;
               cur.sets.push(...e.sets);
               m.set(key, cur);
               return m;
-            }, new Map<string, { name: string; count: number; sets: { reps: number; weight_kg: number | null }[]; lastAt: string }>())
+            }, new Map<
+              string,
+              { name: string; count: number; sets: { reps: number; weight_kg: number | null }[]; lastAt: string; loadType: string | null }
+            >())
             .values(),
         ]
           .sort((a, b) => b.count - a.count)
           .slice(0, 10)
           .map((r) => {
-            const best = bestSet(r.sets);
-            const orm = best ? estimated1RM(best) : null;
-            return { name: r.name, best: formatSet(best), orm: orm ? `${fmt(Math.round(orm * 10) / 10)} kg` : "—", count: r.count };
+            const best = r.loadType === "temps" ? [...r.sets].sort((a, b) => b.reps - a.reps)[0] ?? null : bestSet(r.sets);
+            const orm = best && r.loadType !== "temps" ? estimated1RM(best) : null;
+            return { name: r.name, best: formatSet(best, r.loadType), orm: orm ? `${fmt(Math.round(orm * 10) / 10)} kg` : "—", count: r.count };
           })
       : [];
 
-  // --- Calendrier du mois
-  const cal = monthCalendar(workouts, nowDate.getFullYear(), nowDate.getMonth());
+  // --- Courbes par exercice (onglet Muscu)
+  const exercises = tab === "muscu" ? practicedExercises(muscu) : [];
+  const selectedKey = exercises.find((e) => e.key === params.exo?.toLowerCase())?.key ?? exercises[0]?.key;
+  const progress = selectedKey ? exerciseProgress(muscu, selectedKey) : null;
+  const pickable = exercises.slice(0, 16);
+  if (selectedKey && !pickable.some((e) => e.key === selectedKey)) pickable.push(exercises.find((e) => e.key === selectedKey)!);
+
+  // --- Calendrier du mois : seulement la catégorie de l'onglet
+  const calWorkouts = tab === "tout" ? workouts : workouts.filter((w) => w.category === tab);
+  const cal = monthCalendar(calWorkouts, nowDate.getFullYear(), nowDate.getMonth());
   const activeDays = cal.filter((c) => c && c.cats.length > 0).length;
 
   return (
@@ -197,6 +213,34 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
           </div>
         ))}
       </div>
+
+      {tab === "muscu" && pickable.length > 0 && (
+        <section aria-labelledby="curves-title" className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-[18px]">
+          <h2 id="curves-title" className="text-[15px] font-semibold">
+            Progression par exercice
+          </h2>
+          <nav aria-label="Choisir un exercice" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+            {pickable.map((e) => (
+              <Link
+                key={e.key}
+                href={`/progres?type=muscu&exo=${encodeURIComponent(e.key)}`}
+                scroll={false}
+                aria-current={e.key === selectedKey ? "true" : undefined}
+                className={`flex h-9 shrink-0 items-center rounded-full border px-3 text-xs ${
+                  e.key === selectedKey ? "border-accent bg-accent-dim font-semibold text-accent" : "border-line text-muted"
+                }`}
+              >
+                {e.name}
+              </Link>
+            ))}
+          </nav>
+          {progress && progress.points.length > 0 ? (
+            <ProgressChart progress={progress} />
+          ) : (
+            <p className="text-sm text-muted">Pas encore de séance pour cet exercice.</p>
+          )}
+        </section>
+      )}
 
       {tab === "muscu" && (
         <section aria-labelledby="records-title" className="flex flex-col gap-2 rounded-[20px] border border-line bg-surface p-[18px]">
@@ -266,21 +310,27 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
           )}
         </div>
         <div className="flex gap-3.5 text-xs text-muted">
-          <span className="flex items-center gap-1.5">
-            <i className="h-2.5 w-2.5 rounded-[3px] bg-accent" />
-            Muscu
-          </span>
-          <span className="flex items-center gap-1.5">
-            <i className="h-2.5 w-2.5 rounded-[3px] bg-cardio" />
-            Cardio
-          </span>
-          <span className="flex items-center gap-1.5">
-            <i className="h-2.5 w-2.5 rounded-[3px] bg-[linear-gradient(90deg,var(--color-accent)_50%,var(--color-cardio)_50%)]" />
-            Les deux
-          </span>
+          {tab !== "cardio" && (
+            <span className="flex items-center gap-1.5">
+              <i className="h-2.5 w-2.5 rounded-[3px] bg-accent" />
+              Muscu
+            </span>
+          )}
+          {tab !== "muscu" && (
+            <span className="flex items-center gap-1.5">
+              <i className="h-2.5 w-2.5 rounded-[3px] bg-cardio" />
+              Cardio
+            </span>
+          )}
+          {tab === "tout" && (
+            <span className="flex items-center gap-1.5">
+              <i className="h-2.5 w-2.5 rounded-[3px] bg-[linear-gradient(90deg,var(--color-accent)_50%,var(--color-cardio)_50%)]" />
+              Les deux
+            </span>
+          )}
         </div>
       </section>
-      <p className="text-center text-xs text-faint">{formatNumber(workouts.length)} séances sur 12 mois.</p>
+      <p className="text-center text-xs text-faint">{formatNumber(calWorkouts.length)} séances sur 12 mois.</p>
     </div>
   );
 }

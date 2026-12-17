@@ -295,6 +295,11 @@ describe("matériel et type de charge", () => {
     ]);
   });
 
+  it("accepte le type temps pour le gainage", async () => {
+    const payload = { category: "muscu", exercises: [{ name: "Gainage", load_type: "temps", sets: [{ reps: 60 }] }] };
+    await expect(as(ALEX, () => db.query(`select public.save_workout($1)`, [JSON.stringify(payload)]))).resolves.toBeTruthy();
+  });
+
   it("refuse un type de charge inconnu", async () => {
     const payload = { category: "muscu", exercises: [{ name: "X", load_type: "kettlebell", sets: [{ reps: 1 }] }] };
     await expect(as(ALEX, () => db.query(`select public.save_workout($1)`, [JSON.stringify(payload)]))).rejects.toThrow(/load_type/);

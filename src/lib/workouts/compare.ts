@@ -88,8 +88,9 @@ export function fmt(n: number): string {
   return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(n);
 }
 
-export function formatSet(s: SetRow | null): string {
+export function formatSet(s: SetRow | null, loadType?: string | null): string {
   if (!s) return "—";
+  if (loadType === "temps") return s.weight_kg ? `${s.reps} s avec ${fmt(s.weight_kg)} kg` : `${s.reps} s`;
   return s.weight_kg ? `${fmt(s.weight_kg)} kg × ${s.reps}` : `${s.reps} reps`;
 }
 

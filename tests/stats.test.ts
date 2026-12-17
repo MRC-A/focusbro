@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { compareExercise, estimated1RM, volume } from "@/lib/workouts/compare";
 import { activityCalendar, parsePeriod } from "@/lib/workouts/calendar";
 import { addDays, parisToday, planDayLabel } from "@/lib/workouts/plans";
+import { exerciseProgress, practicedExercises } from "@/lib/workouts/progress";
 import { monthCalendar, streakWeeks, weeklySeries } from "@/lib/workouts/stats";
 
 describe("comparaison d'exercice", () => {
@@ -124,5 +125,54 @@ describe("séances prévues : dates", () => {
     expect(planDayLabel(addDays("2026-12-17", 1), "2026-12-17")).toBe("demain");
     expect(planDayLabel("2026-12-16", "2026-12-17")).toBe("hier");
     expect(planDayLabel("2026-12-20", "2026-12-17")).toBe("dimanche 20 décembre");
+  });
+});
+
+describe("courbes de progression par exercice", () => {
+  const sessions = [
+    {
+      performed_at: "2026-12-01T18:00:00Z",
+      exercises: [
+        { name: "Rowing barre", load_type: "barre" as const, sets: [{ reps: 10, weight_kg: 28.7 }, { reps: 8, weight_kg: 32.7 }] },
+        { name: "Tractions", sets: [{ reps: 6, weight_kg: null }, { reps: 8, weight_kg: null }] },
+        { name: "Gainage", load_type: "temps" as const, sets: [{ reps: 45, weight_kg: null }] },
+      ],
+    },
+    {
+      performed_at: "2026-12-08T18:00:00Z",
+      exercises: [
+        { name: "rowing barre", load_type: "barre" as const, sets: [{ reps: 10, weight_kg: 32.7 }, { reps: 6, weight_kg: 32.7 }] },
+        { name: "Tractions", load_type: "pdc" as const, sets: [{ reps: 9, weight_kg: null }] },
+        { name: "Gainage", load_type: "temps" as const, sets: [{ reps: 60, weight_kg: null }, { reps: 50, weight_kg: null }] },
+      ],
+    },
+  ];
+
+  it("liste les exercices du plus pratiqué au moins pratiqué", () => {
+    expect(practicedExercises(sessions).map((e) => [e.key, e.count])).toEqual([
+      ["gainage", 2],
+      ["rowing barre", 2],
+      ["tractions", 2],
+    ]);
+  });
+
+  it("suit la charge max pour un exercice chargé", () => {
+    const p = exerciseProgress(sessions, "rowing barre")!;
+    expect(p.metric).toBe("kg");
+    expect(p.points.map((x) => [x.value, x.detail])).toEqual([
+      [32.7, "32,7 kg × 8"],
+      [32.7, "32,7 kg × 10"],
+    ]);
+  });
+
+  it("suit les reps au poids du corps et les secondes au gainage", () => {
+    expect(exerciseProgress(sessions, "tractions")!.points.map((x) => x.detail)).toEqual(["8 reps", "9 reps"]);
+    const g = exerciseProgress(sessions, "gainage")!;
+    expect(g.metric).toBe("sec");
+    expect(g.points.map((x) => x.value)).toEqual([45, 60]);
+  });
+
+  it("ne renvoie rien pour un exercice inconnu", () => {
+    expect(exerciseProgress(sessions, "squat")).toBeNull();
   });
 });

@@ -421,16 +421,16 @@ export function MuscuLogger({
                 {ex.hint && <p className="text-xs text-muted">{ex.hint}</p>}
                 {hist && (
                   <p className="rounded-lg bg-accent-dim px-3 py-1.5 text-xs text-accent">
-                    Dernière fois : {hist.map((s) => formatSet(s)).join(" · ")}
+                    Dernière fois : {hist.map((s) => formatSet(s, ex.loadType)).join(" · ")}
                   </p>
                 )}
 
                 <div className="grid grid-cols-[18px_1fr_64px_44px_24px] items-center gap-1.5 text-[11px] uppercase tracking-wide text-faint">
                   <span>#</span>
                   <span className="text-center">
-                    {ex.loadType === "halteres" ? "Kg / haltère" : ex.loadType === "pdc" ? "Lest (kg)" : "Kg"}
+                    {ex.loadType === "halteres" ? "Kg / haltère" : ex.loadType === "pdc" || ex.loadType === "temps" ? "Lest (kg)" : "Kg"}
                   </span>
-                  <span>Reps</span>
+                  <span>{ex.loadType === "temps" ? "Sec." : "Reps"}</span>
                   <span className="sr-only">Faite</span>
                   <span className="sr-only">Supprimer</span>
                 </div>
@@ -473,7 +473,7 @@ export function MuscuLogger({
                           </button>
                         </div>
                         <input
-                          aria-label={`Répétitions série ${j + 1}`}
+                          aria-label={ex.loadType === "temps" ? `Secondes série ${j + 1}` : `Répétitions série ${j + 1}`}
                           inputMode="numeric"
                           value={s.reps}
                           onChange={(e) => setExercise(i, (x) => (x.sets[j].reps = e.target.value))}

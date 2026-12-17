@@ -74,7 +74,7 @@ const setShape = z.object({
 const loadTypeShape = z
   .enum(LOAD_TYPES)
   .optional()
-  .describe("barre (kg = total avec la barre), halteres (kg = par haltère), pdc (kg = lest éventuel), autre (machine, poulie…)");
+  .describe("barre (kg = total avec la barre), halteres (kg = par haltère), pdc (kg = lest éventuel), temps (gainage… : reps = secondes tenues), autre (machine, poulie…)");
 
 const CARDIO_HELP =
   "course (Run, TrailRun, VirtualRun), velo (Ride, VirtualRide, MountainBikeRide), padel (Padel), foot (Soccer), " +
