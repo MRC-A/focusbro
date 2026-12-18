@@ -48,9 +48,30 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
   // --- Graphique 12 semaines
   const series = weeklySeries(withVolume, tab, WEEKS, nowDate);
   const chart = {
-    tout: { title: "Séances par semaine", unit: "", color: "bg-accent", ref: goal },
-    muscu: { title: "Volume muscu (tonnes)", unit: " t", color: "bg-accent", ref: null },
-    cardio: { title: "Heures de cardio", unit: " h", color: "bg-cardio", ref: null },
+    tout: {
+      title: "Séances par semaine",
+      unit: "",
+      long: (v: number) => `${fmt(v)} séance${v > 1 ? "s" : ""}`,
+      help: "Nombre de séances (muscu et cardio) chaque semaine, du lundi au dimanche.",
+      color: "bg-accent",
+      ref: goal,
+    },
+    muscu: {
+      title: "Tonnage muscu par semaine",
+      unit: " t",
+      long: (v: number) => `${fmt(v)} t`,
+      help: "Poids total soulevé dans la semaine : charge × répétitions, toutes séries confondues (1 t = 1 000 kg).",
+      color: "bg-accent",
+      ref: null,
+    },
+    cardio: {
+      title: "Heures de cardio par semaine",
+      unit: " h",
+      long: (v: number) => `${fmt(v)} h`,
+      help: "Durée totale de tes séances cardio (course, padel…) chaque semaine, en heures.",
+      color: "bg-cardio",
+      ref: null,
+    },
   }[tab];
   const max = Math.max(...series, chart.ref ?? 0, 1);
   const firstWeek = new Date(startOfWeek(nowDate).getTime() - (WEEKS - 1) * 7 * DAY);
@@ -185,13 +206,30 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
       <Tabs items={CATEGORY_TABS("/progres")} active={tab} />
 
       <section aria-labelledby="chart-title" className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-[18px]">
-        <div className="flex items-baseline justify-between">
-          <h2 id="chart-title" className="text-[15px] font-semibold">
-            {chart.title}
-          </h2>
-          <span className="text-xs text-faint">{WEEKS} sem.</span>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-baseline justify-between">
+            <h2 id="chart-title" className="text-[15px] font-semibold">
+              {chart.title}
+            </h2>
+            <span className="text-xs text-faint">{WEEKS} dernières sem.</span>
+          </div>
+          <p className="text-xs text-faint">{chart.help}</p>
         </div>
-        <div className="relative flex h-[120px] items-end gap-1.5" role="img" aria-label={`${chart.title} : ${series.map((v) => fmt(v)).join(", ")}`}>
+        <div className="flex gap-4 text-sm">
+          <p>
+            <span className="text-faint">Cette semaine </span>
+            <span className="font-semibold">{chart.long(series.at(-1) ?? 0)}</span>
+          </p>
+          <p>
+            <span className="text-faint">Moyenne </span>
+            <span className="font-semibold">{chart.long(Math.round((series.reduce((t, v) => t + v, 0) / series.length) * 10) / 10)}</span>
+          </p>
+        </div>
+        <div
+          className="relative flex h-[136px] items-end gap-1"
+          role="img"
+          aria-label={`${chart.title} : ${series.map((v) => chart.long(v)).join(", ")}`}
+        >
           {chart.ref !== null && (
             <div
               aria-hidden="true"
@@ -200,19 +238,23 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
             />
           )}
           {series.map((v, i) => (
-            <div
-              key={i}
-              title={`${fmt(v)}${chart.unit}`}
-              className={`flex-1 rounded-t-[4px] rounded-b-[2px] ${v ? chart.color : "bg-line"} ${v && i < series.length - 1 ? "opacity-70" : ""}`}
-              style={{ height: `${Math.max(3, Math.round((v / max) * 120))}px` }}
-            />
+            <div key={i} className="flex flex-1 flex-col items-center justify-end gap-0.5" title={chart.long(v)}>
+              {v > 0 && <span className="text-[10px] leading-none tabular-nums text-muted">{fmt(v)}</span>}
+              <div
+                className={`w-full rounded-t-[4px] rounded-b-[2px] ${v ? chart.color : "bg-line"} ${v && i < series.length - 1 ? "opacity-70" : ""}`}
+                style={{ height: `${Math.max(3, Math.round((v / max) * 120))}px` }}
+              />
+            </div>
           ))}
         </div>
-        <div className="flex justify-between text-[11px] text-faint">
-          <span>{shortDate.format(firstWeek)}</span>
-          {chart.ref !== null && <span>Pointillés : objectif {chart.ref}</span>}
-          <span>Cette sem.</span>
+        <div className="flex gap-1 text-[10px] text-faint">
+          {series.map((_, i) => (
+            <span key={i} className="flex flex-1 justify-center whitespace-nowrap">
+              {i === series.length - 1 ? "en cours" : i % 3 === 0 ? shortDate.format(new Date(firstWeek.getTime() + i * 7 * DAY)) : ""}
+            </span>
+          ))}
         </div>
+        {chart.ref !== null && <p className="text-[11px] text-faint">Pointillés : ton objectif de {chart.ref} séances par semaine.</p>}
       </section>
 
       <div className="grid grid-cols-2 gap-2.5">
