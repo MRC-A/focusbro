@@ -1,11 +1,11 @@
 import { addDays, parisToday } from "@/lib/workouts/plans";
 
 export const BOARD_METRICS = [
-  { id: "regularite", label: "Régularité", help: "Jours où tu t'es entraîné (une séance ou plus). C'est le classement principal : la régularité avant tout." },
+  { id: "regularite", label: "Régularité", help: "Nombre de jours où chacun s'est entraîné, peu importe combien de séances." },
   { id: "seances", label: "Séances", help: "Nombre de séances, muscu et cardio." },
   { id: "temps", label: "Temps", help: "Durée totale d'entraînement." },
-  { id: "km", label: "Kilomètres", help: "Distance totale des séances cardio." },
-  { id: "tonnage", label: "Tonnage", help: "Poids total soulevé en muscu : charge × répétitions (le poids du corps ne compte pas)." },
+  { id: "km", label: "Km", help: "Distance totale des séances cardio." },
+  { id: "tonnage", label: "Tonnage", help: "Poids total soulevé en muscu : charge × répétitions." },
 ] as const;
 export type BoardMetric = (typeof BOARD_METRICS)[number]["id"];
 
@@ -70,9 +70,9 @@ const nf = (max: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigi
 export function formatMetric(v: number, m: BoardMetric): string {
   switch (m) {
     case "regularite":
-      return `${v} j`;
+      return `${v} jour${v > 1 ? "s" : ""}`;
     case "seances":
-      return String(v);
+      return `${v} séance${v > 1 ? "s" : ""}`;
     case "temps":
       return v >= 60 ? `${Math.floor(v / 60)} h ${String(v % 60).padStart(2, "0")}` : `${v} min`;
     case "km":
@@ -80,4 +80,18 @@ export function formatMetric(v: number, m: BoardMetric): string {
     case "tonnage":
       return v >= 1000 ? `${nf(1).format(v / 1000)} t` : `${nf(0).format(v)} kg`;
   }
+}
+
+/** Phrase qui situe l'utilisateur : avance sur le suivant ou retard sur celui de devant. */
+export function positionSentence<T extends Row & { is_me: boolean }>(sorted: T[], m: BoardMetric): string | null {
+  const i = sorted.findIndex((r) => r.is_me);
+  if (i < 0 || sorted.length < 2) return null;
+  const mine = metricValue(sorted[i], m);
+  const who = (r: Row) => r.username || r.display_name;
+  if (i === 0) {
+    const gap = mine - metricValue(sorted[1], m);
+    return gap > 0 ? `${formatMetric(Math.round(gap * 10) / 10, m)} d'avance sur ${who(sorted[1])}.` : `À égalité avec ${who(sorted[1])}.`;
+  }
+  const gap = metricValue(sorted[i - 1], m) - mine;
+  return gap > 0 ? `${formatMetric(Math.round(gap * 10) / 10, m)} de retard sur ${who(sorted[i - 1])}.` : `À égalité avec ${who(sorted[i - 1])}.`;
 }
