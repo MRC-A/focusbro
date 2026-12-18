@@ -35,6 +35,7 @@ describe("classement", () => {
     expect(formatMetric(95, "temps")).toBe("1 h 35");
     expect(formatMetric(2350, "tonnage")).toBe("2,4 t");
     expect(formatMetric(12.5, "km")).toBe("12,5 km");
-    expect(formatMetric(4, "regularite")).toBe("4 j");
+    expect(formatMetric(4, "regularite")).toBe("4 jours");
+    expect(formatMetric(1, "seances")).toBe("1 séance");
   });
 });

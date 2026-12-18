@@ -28,7 +28,7 @@ export function ShareAppButton() {
 
   return (
     <div className="flex flex-col gap-2">
-      <button type="button" onClick={share} className="h-12 rounded-xl border border-line font-semibold">
+      <button type="button" onClick={share} className="h-12 rounded-xl border border-line text-sm font-semibold text-muted">
         Inviter des potes
       </button>
       {message && (
