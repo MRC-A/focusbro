@@ -10,12 +10,15 @@ import { createClient, getUserId } from "@/lib/supabase/server";
 import { pace } from "@/lib/workouts/advice";
 import { bestSet, estimated1RM, fmt, formatSet, volume } from "@/lib/workouts/compare";
 import { listWorkouts, recentMuscu } from "@/lib/workouts/queries";
-import { monthCalendar, streakWeeks, weeklySeries } from "@/lib/workouts/stats";
+import { monthCalendar, streakWeeks, weekIndex, weeklySeries } from "@/lib/workouts/stats";
+import { WeeklyBars, type WeekBar, type WeekSession } from "@/components/WeeklyBars";
 import { startOfWeek } from "@/lib/workouts/week";
 
 const DAY = 86_400_000;
 const WEEKS = 12;
 const monthFmt = new Intl.DateTimeFormat("fr-FR", { month: "short", timeZone: "Europe/Paris" });
+const dayNum = new Intl.DateTimeFormat("fr-FR", { day: "numeric", timeZone: "Europe/Paris" });
+const dayShort = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", timeZone: "Europe/Paris" });
 const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
 
 function daysAgo(iso: string | undefined, now: number) {
@@ -75,6 +78,35 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
   }[tab];
   const max = Math.max(...series, chart.ref ?? 0, 1);
   const firstWeek = new Date(startOfWeek(nowDate).getTime() - (WEEKS - 1) * 7 * DAY);
+  const sessionsByWeek: WeekSession[][] = Array.from({ length: WEEKS }, () => []);
+  for (const w of [...withVolume].reverse()) {
+    if (tab !== "tout" && w.category !== tab) continue;
+    const idx = weekIndex(w.performed_at, WEEKS, nowDate);
+    if (idx < 0) continue;
+    const cardioBits = [
+      w.duration_min ? (w.duration_min >= 60 ? `${Math.floor(w.duration_min / 60)} h ${String(Math.round(w.duration_min % 60)).padStart(2, "0")}` : `${Math.round(w.duration_min)} min`) : null,
+      w.distance_km ? `${fmt(w.distance_km)} km` : null,
+    ].filter(Boolean);
+    sessionsByWeek[idx].push({
+      id: w.id,
+      title: w.title || (w.category === "muscu" ? "Muscu" : w.cardio_type ?? "Cardio"),
+      day: dayShort.format(new Date(w.performed_at)).replace(/^./, (c) => c.toUpperCase()),
+      value: w.category === "muscu" ? (w.volume ? `${formatNumber(Math.round(w.volume))} kg` : "") : cardioBits.join(" · "),
+      cat: w.category,
+    });
+  }
+  const bars: WeekBar[] = series.map((v, i) => {
+    const from = new Date(firstWeek.getTime() + i * 7 * DAY);
+    const to = new Date(from.getTime() + 6 * DAY);
+    return {
+      value: v,
+      short: fmt(v),
+      long: chart.long(v),
+      tick: i === series.length - 1 ? "en cours" : i % 3 === 0 ? shortDate.format(from) : "",
+      range: `du ${dayNum.format(from)} au ${shortDate.format(to)}`,
+      sessions: sessionsByWeek[i],
+    };
+  });
 
   // --- Indicateurs
   const last28 = withVolume.filter((w) => now - new Date(w.performed_at).getTime() < 28 * DAY);
@@ -213,7 +245,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
             </h2>
             <span className="text-xs text-faint">{WEEKS} dernières sem.</span>
           </div>
-          <p className="text-xs text-faint">{chart.help}</p>
+          <p className="text-xs text-faint">{chart.help} Touche une barre pour voir le détail.</p>
         </div>
         <div className="flex gap-4 text-sm">
           <p>
@@ -225,35 +257,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
             <span className="font-semibold">{chart.long(Math.round((series.reduce((t, v) => t + v, 0) / series.length) * 10) / 10)}</span>
           </p>
         </div>
-        <div
-          className="relative flex h-[136px] items-end gap-1"
-          role="img"
-          aria-label={`${chart.title} : ${series.map((v) => chart.long(v)).join(", ")}`}
-        >
-          {chart.ref !== null && (
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 border-t border-dashed border-faint/60"
-              style={{ bottom: `${(chart.ref / max) * 120}px` }}
-            />
-          )}
-          {series.map((v, i) => (
-            <div key={i} className="flex flex-1 flex-col items-center justify-end gap-0.5" title={chart.long(v)}>
-              {v > 0 && <span className="text-[10px] leading-none tabular-nums text-muted">{fmt(v)}</span>}
-              <div
-                className={`w-full rounded-t-[4px] rounded-b-[2px] ${v ? chart.color : "bg-line"} ${v && i < series.length - 1 ? "opacity-70" : ""}`}
-                style={{ height: `${Math.max(3, Math.round((v / max) * 120))}px` }}
-              />
-            </div>
-          ))}
-        </div>
-        <div className="flex gap-1 text-[10px] text-faint">
-          {series.map((_, i) => (
-            <span key={i} className="flex flex-1 justify-center whitespace-nowrap">
-              {i === series.length - 1 ? "en cours" : i % 3 === 0 ? shortDate.format(new Date(firstWeek.getTime() + i * 7 * DAY)) : ""}
-            </span>
-          ))}
-        </div>
+        <WeeklyBars title={chart.title} bars={bars} max={max} goal={chart.ref} color={chart.color} />
         {chart.ref !== null && <p className="text-[11px] text-faint">Pointillés : ton objectif de {chart.ref} séances par semaine.</p>}
       </section>
 

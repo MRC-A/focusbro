@@ -4,7 +4,7 @@ import { activityCalendar, parsePeriod } from "@/lib/workouts/calendar";
 import { addDays, parisToday, planDayLabel } from "@/lib/workouts/plans";
 import { exerciseProgress, practicedExercises } from "@/lib/workouts/progress";
 import { muscleGroups, muscleSplit } from "@/lib/workouts/muscles";
-import { monthCalendar, streakWeeks, weeklySeries } from "@/lib/workouts/stats";
+import { monthCalendar, streakWeeks, weekIndex, weeklySeries } from "@/lib/workouts/stats";
 
 describe("comparaison d'exercice", () => {
   it("progrès quand la charge monte", () => {
@@ -55,6 +55,12 @@ describe("stats", () => {
     expect(weeklySeries(list, "tout", 3, now)).toEqual([0, 1, 2]);
     expect(weeklySeries(list, "muscu", 3, now)).toEqual([0, 2, 2]);
     expect(weeklySeries(list, "cardio", 3, now)).toEqual([0, 0, 1.5]);
+  });
+
+  it("index de semaine pour le détail des barres", () => {
+    expect(weekIndex(new Date(2026, 11, 15).toISOString(), 3, now)).toBe(2);
+    expect(weekIndex(new Date(2026, 11, 13, 20).toISOString(), 3, now)).toBe(1);
+    expect(weekIndex(new Date(2026, 10, 20).toISOString(), 3, now)).toBe(-1);
   });
 
   it("série de semaines", () => {
