@@ -34,7 +34,7 @@ export async function getWorkout(supabase: Supabase, id: string): Promise<Workou
   return { ...rest, distance_km: rest.distance_km === null ? null : Number(rest.distance_km), exercises: toExercises(workout_exercises) };
 }
 
-// Les amis voient aussi certaines séances (RLS) : on filtre toujours par utilisateur.
+// Tous les inscrits voient les séances de tout le monde (RLS) : on filtre toujours par utilisateur.
 export async function listWorkouts(
   supabase: Supabase,
   opts: { userId: string; since?: Date; category?: "muscu" | "cardio"; limit?: number },

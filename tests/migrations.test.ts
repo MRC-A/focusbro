@@ -94,11 +94,7 @@ describe("schéma", () => {
     expect(r.rows[0].distance_km).toBe("8.400");
   });
 
-  it("isole les données de chaque utilisateur", async () => {
-    const mine = await as(SARAH, () => db.query(`select * from public.workouts`));
-    expect(mine.rows).toHaveLength(0);
-    const sets = await as(SARAH, () => db.query(`select * from public.exercise_sets`));
-    expect(sets.rows).toHaveLength(0);
+  it("isole les profils de chaque utilisateur", async () => {
     const profiles = await as(SARAH, () => db.query<{ id: string }>(`select id from public.profiles`));
     expect(profiles.rows.map((r) => r.id)).toEqual([SARAH]);
   });
@@ -120,7 +116,7 @@ describe("migration de rattrapage", () => {
   });
 });
 
-describe("amis", () => {
+describe("communauté (classement global, sans amis)", () => {
   const TOM = "33333333-3333-3333-3333-333333333333";
   const q = <T,>(user: string, sql: string, params: unknown[] = []) =>
     as(user, async () => (await db.query<T>(sql, params)).rows);
@@ -133,95 +129,51 @@ describe("amis", () => {
     `);
   });
 
-  it("ne montre rien tant qu'on n'est pas amis", async () => {
-    expect(await q(SARAH, `select id from public.workouts`)).toHaveLength(0);
-    expect(await q<{ id: string }>(SARAH, `select id from public.profiles`)).toEqual([{ id: SARAH }]);
-  });
-
-  it("devient ami via une invitation", async () => {
-    const [{ code }] = await q<{ code: string }>(ALEX, `insert into public.invites default values returning code`);
-    expect(code).toMatch(/^[a-f0-9]{12}$/);
-    const [{ inviter }] = await q<{ inviter: string }>(SARAH, `select public.accept_invite($1) as inviter`, [code]);
-    expect(inviter).toBe(ALEX);
-    const [{ ok }] = await q<{ ok: boolean }>(SARAH, `select public.are_friends($1, $2) as ok`, [ALEX, SARAH]);
-    expect(ok).toBe(true);
-  });
-
-  it("refuse une invitation inconnue", async () => {
-    await expect(q(TOM, `select public.accept_invite('nope')`)).rejects.toThrow(/invitation invalide/);
-  });
-
-  it("montre aux amis toutes les séances, en lecture seule", async () => {
+  it("montre à tous les inscrits les séances de tout le monde, en lecture seule", async () => {
     // Alex a une séance muscu et une sortie Strava.
     const seen = await q<{ source: string }>(SARAH, `select source from public.workouts order by source`);
     expect(seen).toEqual([{ source: "manuel" }, { source: "strava" }]);
-    const sets = await q(SARAH, `select * from public.exercise_sets`);
-    expect(sets).toHaveLength(3);
-    const columns = await db.query(`select 1 from information_schema.columns where column_name in ('visibility', 'default_visibility')`);
-    expect(columns.rows).toHaveLength(0);
-    // Le profil d'Alex (taille, poids) reste privé ; seul son nom passe par friends_list.
-    expect(await q(SARAH, `select id from public.profiles where id = $1`, [ALEX])).toHaveLength(0);
-    const friends = await q<{ friend_id: string; status: string }>(SARAH, `select friend_id, status from public.friends_list()`);
-    expect(friends).toEqual([{ friend_id: ALEX, status: "acceptee" }]);
+    expect(await q(TOM, `select * from public.exercise_sets`)).toHaveLength(3);
     // Sarah ne peut ni modifier ni supprimer la séance d'Alex.
     await q(SARAH, `delete from public.workouts`);
-    expect(await q(ALEX, `select id from public.workouts`)).toHaveLength(2);
+    await q(SARAH, `update public.workouts set title = 'x'`);
+    const alex = await q<{ title: string }>(ALEX, `select title from public.workouts where user_id = $1 order by title`, [ALEX]);
+    expect(alex.map((r) => r.title)).toEqual(["", "Pecs"]);
   });
 
-  it("partage aussi les nouvelles séances", async () => {
-    await q(ALEX, `select public.save_workout($1)`, [JSON.stringify({ ...muscu, title: "Dos" })]);
-    await q(ALEX, `select public.save_workout($1)`, [
-      JSON.stringify({ category: "cardio", cardio_type: "padel", source: "strava", external_id: "9" }),
-    ]);
-    const seen = await q<{ title: string; cardio_type: string | null }>(SARAH, `select title, cardio_type from public.workouts`);
-    expect(seen.map((r) => r.cardio_type ?? r.title).sort()).toEqual(["Dos", "Pecs", "course", "padel"]);
+  it("garde privés taille, poids et matériel : seuls prénom et pseudo sont partagés", async () => {
+    expect(await q(SARAH, `select id from public.profiles where id = $1`, [ALEX])).toHaveLength(0);
+    const people = await q<Record<string, unknown>>(SARAH, `select * from public.public_profiles()`);
+    expect(people).toHaveLength(3);
+    expect(Object.keys(people[0]).sort()).toEqual(["display_name", "user_id", "username"]);
   });
 
-  it("gère les bravos sur les séances visibles uniquement", async () => {
-    const [pecs] = await q<{ id: string }>(SARAH, `select id from public.workouts where title = 'Pecs'`);
-    await q(SARAH, `insert into public.kudos (workout_id) values ($1)`, [pecs.id]);
-    const [dos] = await q<{ id: string }>(ALEX, `select id from public.workouts where title = 'Dos'`);
-    // Tom n'est pas ami avec Alex : pas de bravo possible.
-    await expect(q(TOM, `insert into public.kudos (workout_id) values ($1)`, [dos.id])).rejects.toThrow();
+  it("autorise les bravos sur toutes les séances", async () => {
+    const [pecs] = await q<{ id: string }>(TOM, `select id from public.workouts where title = 'Pecs'`);
+    await q(TOM, `insert into public.kudos (workout_id) values ($1)`, [pecs.id]);
     expect(await q(ALEX, `select * from public.kudos where workout_id = $1`, [pecs.id])).toHaveLength(1);
-    expect(await q(TOM, `select * from public.kudos`)).toHaveLength(0);
+    await expect(q(TOM, `insert into public.kudos (workout_id, user_id) values ($1, $2)`, [pecs.id, SARAH])).rejects.toThrow();
   });
 
-  it("passe par une demande à accepter quand on ajoute par pseudo", async () => {
-    const [{ status }] = await q<{ status: string }>(TOM, `select public.request_friend('Sarah') as status`);
-    expect(status).toBe("en_attente");
-    const pending = await q<{ username: string; requested_by_me: boolean }>(
-      SARAH,
-      `select username, requested_by_me from public.friends_list() where status = 'en_attente'`,
-    );
-    expect(pending).toEqual([{ username: "tom", requested_by_me: false }]);
-    await q(TOM, `select public.respond_friend($1, true)`, [SARAH]); // Tom ne peut pas accepter sa propre demande
-    const [{ ok }] = await q<{ ok: boolean }>(TOM, `select public.are_friends($1, $2) as ok`, [TOM, SARAH]);
-    expect(ok).toBe(false);
-    await q(SARAH, `select public.respond_friend($1, true)`, [TOM]);
-    const [{ ok: ok2 }] = await q<{ ok: boolean }>(TOM, `select public.are_friends($1, $2) as ok`, [TOM, SARAH]);
-    expect(ok2).toBe(true);
-    await expect(q(TOM, `select public.request_friend('inconnu')`)).rejects.toThrow(/pseudo introuvable/);
-  });
-
-  it("classe la régularité de la semaine entre amis", async () => {
-    const board = await q<{ user_id: string; sessions: number; is_me: boolean }>(
-      SARAH,
-      `select user_id, sessions::int, is_me from public.weekly_board(now() - interval '1 day')`,
-    );
-    expect(board.map((r) => [r.user_id, r.sessions, r.is_me])).toEqual([
-      [ALEX, 4, false],
-      [SARAH, 0, true],
-      [TOM, 0, false],
+  it("calcule le classement de tout le monde : régularité, séances, temps, km, tonnage", async () => {
+    await q(SARAH, `select public.save_workout($1)`, [
+      JSON.stringify({ category: "cardio", cardio_type: "course", duration_min: 40, distance_km: 7.5 }),
     ]);
-    // Tom n'est pas ami avec Alex : il ne le voit pas.
-    const tom = await q<{ user_id: string }>(TOM, `select user_id from public.weekly_board(now() - interval '1 day')`);
-    expect(tom.map((r) => r.user_id).sort()).toEqual([SARAH, TOM]);
+    const board = await q<{ user_id: string; active_days: number; sessions: number; minutes: number; km: number; tonnage_kg: number; is_me: boolean }>(
+      TOM,
+      `select user_id, active_days::int, sessions::int, minutes::int, km::float as km, tonnage_kg::float as tonnage_kg, is_me
+       from public.leaderboard(now() - interval '1 day') order by user_id`,
+    );
+    expect(board).toEqual([
+      // Pecs : 8 × 24 + 6 × 26 = 348 kg (les pompes au poids du corps ne comptent pas).
+      { user_id: ALEX, active_days: 1, sessions: 2, minutes: 0, km: 8.4, tonnage_kg: 348, is_me: false },
+      { user_id: SARAH, active_days: 1, sessions: 1, minutes: 40, km: 7.5, tonnage_kg: 0, is_me: false },
+      { user_id: TOM, active_days: 0, sessions: 0, minutes: 0, km: 0, tonnage_kg: 0, is_me: true },
+    ]);
   });
 
-  it("retire un ami", async () => {
-    await q(SARAH, `delete from public.friendships where user_a = $1 and user_b = $2`, [ALEX, SARAH]);
-    expect(await q(SARAH, `select id from public.workouts`)).toHaveLength(0);
+  it("interdit de forcer une amitié avec link_friends", async () => {
+    await expect(q(TOM, `select public.link_friends($1, true)`, [ALEX])).rejects.toThrow(/permission denied/);
   });
 });
 
@@ -233,11 +185,7 @@ describe("séances prévues", () => {
     exercises: [{ name: "Développé couché haltères", notes: "2 × 5 + 2 × 2 kg par haltère", sets: [{ reps: 6, weight_kg: 26 }] }],
   };
 
-  it("restent privées, même entre amis", async () => {
-    const code = await as(ALEX, async () => (await db.query<{ code: string }>(`insert into public.invites default values returning code`)).rows[0].code);
-    await as(SARAH, () => db.query(`select public.accept_invite($1)`, [code]));
-    const friends = await as(SARAH, () => db.query<{ ok: boolean }>(`select public.are_friends($1, $2) as ok`, [ALEX, SARAH]));
-    expect(friends.rows[0].ok).toBe(true);
+  it("restent privées, même avec le classement global", async () => {
     const id = await as(ALEX, async () => {
       const r = await db.query<{ id: string }>(
         `insert into public.planned_workouts (category, title, planned_for, exercises) values ($1, $2, $3, $4) returning id`,

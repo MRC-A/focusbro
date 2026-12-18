@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "FocusBro",
     short_name: "FocusBro",
-    description: "Suivi muscu et cardio, entre amis.",
+    description: "Suivi muscu et cardio, et classement de régularité entre potes.",
     start_url: "/",
     display: "standalone",
     background_color: "#0a0a0b",

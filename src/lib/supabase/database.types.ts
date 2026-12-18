@@ -202,6 +202,24 @@ export type Database = {
         Args: { week_start: string };
         Returns: { user_id: string; display_name: string; username: string | null; sessions: number; is_me: boolean }[];
       };
+      public_profiles: {
+        Args: Record<string, never>;
+        Returns: { user_id: string; display_name: string; username: string | null }[];
+      };
+      leaderboard: {
+        Args: { since: string };
+        Returns: {
+          user_id: string;
+          display_name: string;
+          username: string | null;
+          active_days: number;
+          sessions: number;
+          minutes: number;
+          km: number;
+          tonnage_kg: number;
+          is_me: boolean;
+        }[];
+      };
     };
     Enums: {
       workout_category: WorkoutCategory;

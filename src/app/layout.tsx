@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "FocusBro",
-  description: "Suivi muscu et cardio, entre amis.",
+  description: "Suivi muscu et cardio, et classement de régularité entre potes.",
   appleWebApp: { capable: true, title: "FocusBro", statusBarStyle: "black-translucent" },
 };
 

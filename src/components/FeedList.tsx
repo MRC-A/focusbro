@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatNumber, formatShortDay } from "@/lib/format";
-import type { FeedItem } from "@/lib/friends/queries";
+import type { FeedItem } from "@/lib/community/queries";
 import { CARDIO_LABELS } from "@/lib/workouts/schema";
 import { KudosButton } from "./KudosButton";
 import { workoutLabel } from "./WorkoutList";

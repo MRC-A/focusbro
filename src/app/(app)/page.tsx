@@ -8,7 +8,7 @@ import { streakWeeks } from "@/lib/workouts/stats";
 import { FeedList } from "@/components/FeedList";
 import { ActivityCalendar } from "@/components/ActivityCalendar";
 import { activityCalendar, parsePeriod } from "@/lib/workouts/calendar";
-import { friendsFeed, friendsList } from "@/lib/friends/queries";
+import { globalFeed, publicProfiles } from "@/lib/community/queries";
 import { PlannedList } from "@/components/PlannedList";
 import { parisToday, upcomingPlans } from "@/lib/workouts/plans";
 
@@ -22,8 +22,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   // 12 mois pleins pour le calendrier (et assez de semaines pour la série).
   const since = new Date(new Date().getTime() - 380 * 86_400_000).toISOString();
-  const friendsP = friendsList(supabase);
-  const [{ data: profile }, { data: workouts }, friends, feed, plans] = await Promise.all([
+  const [{ data: profile }, { data: workouts }, feed, plans] = await Promise.all([
     supabase.from("profiles").select("display_name, username, weekly_goal").eq("id", userId).single(),
     supabase
       .from("workouts")
@@ -32,11 +31,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       .gte("performed_at", since)
       .order("performed_at", { ascending: false })
       .limit(800),
-    friendsP,
-    friendsFeed(supabase, { userId, friends: friendsP, days: 7, limit: 3 }),
+    globalFeed(supabase, { userId, people: publicProfiles(supabase), days: 7, limit: 3 }),
     upcomingPlans(supabase, { userId, limit: 3 }),
   ]);
-  const pendingRequests = friends.filter((f) => f.status === "en_attente" && !f.requested_by_me).length;
 
   const list = (workouts ?? []).map((w) => ({ ...w, distance_km: w.distance_km === null ? null : Number(w.distance_km) }));
   const streak = streakWeeks(list, profile?.weekly_goal ?? 4);
@@ -144,17 +141,17 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </section>
       )}
 
-      {(feed.length > 0 || pendingRequests > 0) && (
-        <section aria-labelledby="friends-title" className="flex flex-col gap-2">
+      {feed.length > 0 && (
+        <section aria-labelledby="others-title" className="flex flex-col gap-2">
           <div className="mt-2 flex items-center justify-between">
-            <h2 id="friends-title" className="text-[15px] font-semibold">
-              Chez tes amis
+            <h2 id="others-title" className="text-[15px] font-semibold">
+              Chez les autres
             </h2>
-            <Link href="/amis" className="flex h-11 items-center text-sm text-accent">
-              {pendingRequests > 0 ? `${pendingRequests} demande${pendingRequests > 1 ? "s" : ""}` : "Tout voir"}
+            <Link href="/classement" className="flex h-11 items-center text-sm text-accent">
+              Classement
             </Link>
           </div>
-          {feed.length > 0 && <FeedList items={feed} />}
+          <FeedList items={feed} />
         </section>
       )}
 
