@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { parseEquipment } from "@/lib/workouts/loads";
 import { EquipmentForm } from "./EquipmentForm";
+import { PasswordForm } from "./PasswordForm";
 import { ProfileForm } from "./ProfileForm";
 
 export default async function ProfilePage() {
@@ -41,6 +42,7 @@ export default async function ProfilePage() {
           Impossible de charger ton profil ({error?.code ?? "inconnu"} : {error?.message ?? "aucune donnée"}).
         </p>
       )}
+      <PasswordForm />
       <Link
         href="/historique"
         className="flex h-12 items-center justify-between rounded-xl border border-line bg-surface px-4 font-medium"
