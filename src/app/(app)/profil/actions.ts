@@ -54,3 +54,25 @@ export async function saveEquipment(raw: unknown): Promise<EquipmentState> {
   revalidatePath("/", "layout");
   return { status: "saved" };
 }
+
+export type PasswordState = { status: "idle" | "saved" | "error"; message?: string };
+
+/** Définit ou change le mot de passe du compte (connexion sans email ensuite). */
+export async function savePassword(_prev: PasswordState, formData: FormData): Promise<PasswordState> {
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirm") ?? "");
+  if (password.length < 8) return { status: "error", message: "8 caractères minimum." };
+  if (password.length > 72) return { status: "error", message: "72 caractères maximum." };
+  if (password !== confirm) return { status: "error", message: "Les deux mots de passe ne correspondent pas." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    console.error("updateUser password", error.status, error.code, error.message);
+    if (error.code === "same_password") return { status: "error", message: "C'est déjà ton mot de passe actuel." };
+    if (error.code === "weak_password") return { status: "error", message: "Mot de passe trop faible." };
+    if (error.code === "reauthentication_needed") return { status: "error", message: "Supabase demande une reconnexion récente : déconnecte-toi, reconnecte-toi puis réessaie." };
+    return { status: "error", message: "Enregistrement impossible. Réessaie." };
+  }
+  return { status: "saved" };
+}
