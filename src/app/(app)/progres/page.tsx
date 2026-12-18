@@ -29,7 +29,7 @@ function daysAgo(iso: string | undefined, now: number) {
 
 type Kpi = { label: string; value: string; note: string; tone?: "good" | "warn" };
 
-export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ type?: string; exo?: string; groupes?: string }> }) {
+export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ type?: string; exo?: string; groupes?: string; unite?: string }> }) {
   const params = await searchParams;
   const tab = parseCategory(params.type);
   const supabase = await createClient();
@@ -49,7 +49,16 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
   const withVolume = workouts.map((w) => ({ ...w, volume: volumeById.get(w.id) ?? 0 }));
 
   // --- Graphique 12 semaines
-  const series = weeklySeries(withVolume, tab, WEEKS, nowDate);
+  const cardioUnit: "h" | "km" = params.unite === "km" ? "km" : "h";
+  let series = weeklySeries(withVolume, tab, WEEKS, nowDate);
+  if (tab === "cardio" && cardioUnit === "km") {
+    series = new Array<number>(WEEKS).fill(0);
+    for (const w of withVolume) {
+      const idx = w.category === "cardio" ? weekIndex(w.performed_at, WEEKS, nowDate) : -1;
+      if (idx >= 0) series[idx] += w.distance_km ?? 0;
+    }
+    series = series.map((v) => Math.round(v * 10) / 10);
+  }
   const chart = {
     tout: {
       title: "Séances par semaine",
@@ -67,7 +76,14 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
       color: "bg-accent",
       ref: null,
     },
-    cardio: {
+    cardio: cardioUnit === "km" ? {
+      title: "Kilomètres de cardio par semaine",
+      unit: " km",
+      long: (v: number) => `${fmt(v)} km`,
+      help: "Distance totale de tes séances cardio chaque semaine (le padel sans distance ne compte pas).",
+      color: "bg-cardio",
+      ref: null,
+    } : {
       title: "Heures de cardio par semaine",
       unit: " h",
       long: (v: number) => `${fmt(v)} h`,
@@ -245,6 +261,21 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
             </h2>
             <span className="text-xs text-faint">{WEEKS} dernières sem.</span>
           </div>
+          {tab === "cardio" && (
+            <nav aria-label="Unité" className="my-1 flex w-fit rounded-full border border-line p-0.5 text-xs">
+              {(["h", "km"] as const).map((u) => (
+                <Link
+                  key={u}
+                  href={u === "km" ? "/progres?type=cardio&unite=km" : "/progres?type=cardio"}
+                  scroll={false}
+                  aria-current={u === cardioUnit ? "true" : undefined}
+                  className={`rounded-full px-3.5 py-1.5 ${u === cardioUnit ? "bg-cardio font-semibold text-bg" : "text-muted"}`}
+                >
+                  {u === "h" ? "Heures" : "Kilomètres"}
+                </Link>
+              ))}
+            </nav>
+          )}
           <p className="text-xs text-faint">{chart.help} Touche une barre pour voir le détail.</p>
         </div>
         <div className="flex gap-4 text-sm">
