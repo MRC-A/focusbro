@@ -9,7 +9,7 @@ import { fmt, formatSet, setCount, volume, type Verdict } from "@/lib/workouts/c
 import { getWorkout, workoutReport } from "@/lib/workouts/queries";
 import { CARDIO_LABELS } from "@/lib/workouts/schema";
 import { KudosButton } from "@/components/KudosButton";
-import { friendsList, kudosFor, nameOf } from "@/lib/friends/queries";
+import { kudosFor, nameOf, publicProfiles } from "@/lib/community/queries";
 import { deleteWorkout } from "../actions";
 
 const VERDICT: Record<Verdict, { label: string; className: string }> = {
@@ -42,13 +42,13 @@ export default async function WorkoutPage({
   const supabase = await createClient();
   const userId = await getUserId(supabase);
   if (!userId) redirect("/login");
-  const [w, kudos, friends] = await Promise.all([getWorkout(supabase, id), kudosFor(supabase, id), friendsList(supabase)]);
+  const [w, kudos, people] = await Promise.all([getWorkout(supabase, id), kudosFor(supabase, id), publicProfiles(supabase)]);
   if (!w) notFound();
 
   const mine = w.user_id === userId;
   const isMuscu = w.category === "muscu";
   const comparisons = await workoutReport(supabase, w);
-  const author = mine ? null : nameOf(friends, w.user_id);
+  const author = mine ? null : nameOf(people, w.user_id);
 
   const tiles: [string, string][] = isMuscu
     ? [
@@ -71,7 +71,7 @@ export default async function WorkoutPage({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
-        <BackButton href={!mine ? "/amis" : nouvelle ? "/" : "/historique"} />
+        <BackButton href={!mine ? "/classement" : nouvelle ? "/" : "/historique"} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-display text-[22px] font-bold">{workoutLabel(w)}</h1>
           <p className="text-xs text-faint">
@@ -145,7 +145,7 @@ export default async function WorkoutPage({
 
       {mine ? (
         kudos.length > 0 && (
-          <p className="text-center text-sm text-accent">Bravo de {kudos.map((id) => nameOf(friends, id)).join(", ")}</p>
+          <p className="text-center text-sm text-accent">Bravo de {kudos.map((id) => nameOf(people, id)).join(", ")}</p>
         )
       ) : (
         <div className="flex items-center justify-center gap-3">

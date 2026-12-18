@@ -9,7 +9,8 @@ import { LOAD_TYPES, describeEquipment, equipmentSchema, feasibleLoads, parseEqu
 import { streakWeeks } from "@/lib/workouts/stats";
 import { startOfWeek } from "@/lib/workouts/week";
 import type { WorkoutDetail } from "@/lib/workouts/types";
-import { friendsFeed, friendsList, weeklyBoard } from "@/lib/friends/queries";
+import { globalFeed, leaderboard, publicProfiles } from "@/lib/community/queries";
+import { BOARD_METRICS, BOARD_PERIODS, formatMetric, metricValue, periodStart, sortBoard } from "@/lib/community/ranking";
 import { parisToday, planInputSchema, planRow, upcomingPlans, type Plan } from "@/lib/workouts/plans";
 
 type Ctx = { supabase: Supabase; userId: string; appUrl: string };
@@ -345,25 +346,35 @@ export function createMcpServer(ctx: Ctx) {
   );
 
   server.registerTool(
-    "amis_et_classement",
+    "classement",
     {
-      title: "Amis et classement",
+      title: "Classement global",
       description:
-        "Classement de régularité de la semaine (nombre de séances de l'utilisateur et de ses amis), demandes d'amis en attente et séances partagées par ses amis ces 7 derniers jours.",
+        "Classement de tous les utilisateurs FocusBro sur la semaine, le mois ou l'année. Mesure principale : la régularité " +
+        "(jours actifs) ; variantes : séances, temps, kilomètres, tonnage muscu. Inclut les séances des autres ces 7 derniers jours.",
+      inputSchema: {
+        periode: z.enum(BOARD_PERIODS.map((p) => p.id) as ["semaine", "mois", "annee"]).default("semaine"),
+        mesure: z.enum(BOARD_METRICS.map((m) => m.id) as ["regularite", "seances", "temps", "km", "tonnage"]).default("regularite"),
+      },
       annotations: { readOnlyHint: true },
     },
-    async () => {
-      const friendsP = friendsList(ctx.supabase);
-      const [friends, board, feed] = await Promise.all([
-        friendsP,
-        weeklyBoard(ctx.supabase, startOfWeek(new Date())),
-        friendsFeed(ctx.supabase, { userId: ctx.userId, friends: friendsP, days: 7, limit: 30 }),
+    async ({ periode, mesure }) => {
+      const [rows, feed] = await Promise.all([
+        leaderboard(ctx.supabase, periodStart(periode)),
+        globalFeed(ctx.supabase, { userId: ctx.userId, people: publicProfiles(ctx.supabase), days: 7, limit: 30 }),
       ]);
       return text({
-        classement_semaine: board.map((r) => ({ nom: r.is_me ? "moi" : r.display_name || r.username, seances: r.sessions })),
-        demandes_recues: friends.filter((f) => f.status === "en_attente" && !f.requested_by_me).map((f) => f.display_name),
-        seances_amis: feed.map((w) => ({
-          ami: w.author,
+        periode,
+        mesure,
+        classement: sortBoard(rows, mesure).map((r, i) => ({
+          rang: i + 1,
+          nom: r.is_me ? "moi" : r.username || r.display_name,
+          valeur: formatMetric(metricValue(r, mesure), mesure),
+          jours_actifs: r.active_days,
+          seances: r.sessions,
+        })),
+        seances_des_autres: feed.map((w) => ({
+          qui: w.author,
           categorie: w.category,
           type_cardio: w.cardio_type,
           titre: w.title,
@@ -372,7 +383,7 @@ export function createMcpServer(ctx: Ctx) {
           distance_km: w.distance_km,
           bravos: w.kudos,
         })),
-        lien: `${ctx.appUrl}/amis`,
+        lien: `${ctx.appUrl}/classement`,
       });
     },
   );
@@ -396,7 +407,7 @@ export function createMcpServer(ctx: Ctx) {
       title: "Préparer une séance à l'avance",
       description:
         "Enregistre une séance PRÉVUE (pas encore faite). Elle s'affiche sur l'accueil de FocusBro avec un bouton Commencer qui ouvre le formulaire pré-rempli ; " +
-        "quand l'utilisateur l'enregistre, elle devient une vraie séance. Elle ne compte ni dans les stats ni dans le calendrier, et ses amis ne la voient pas. " +
+        "quand l'utilisateur l'enregistre, elle devient une vraie séance. Elle ne compte ni dans les stats ni dans le calendrier, et les autres utilisateurs ne la voient pas. " +
         "Muscu : `exercices` avec les séries cibles (reps, kg total ; kg vide = poids du corps) et, en `notes` d'exercice, le chargement par côté ou une consigne. " +
         `Cardio : \`type_cardio\` obligatoire parmi ${CARDIO_HELP} avec durée / distance cibles et le détail (ex. fractionné) dans \`notes\`. ` +
         "Passe `id` pour modifier une séance prévue existante au lieu d'en créer une.",

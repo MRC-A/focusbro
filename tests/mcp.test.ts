@@ -15,8 +15,8 @@ describe("serveur MCP", () => {
     await Promise.all([server.connect(a), client.connect(b)]);
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
-      "amis_et_classement",
       "bilan_seance",
+      "classement",
       "enregistrer_materiel",
       "enregistrer_seance",
       "historique_exercice",

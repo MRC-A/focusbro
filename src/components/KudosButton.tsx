@@ -1,6 +1,6 @@
-import { toggleKudos } from "@/app/(app)/amis/actions";
+import { toggleKudos } from "@/app/(app)/classement/actions";
 
-/** Bouton « Bravo » sur la séance d'un ami. */
+/** Bouton « Bravo » sur la séance de quelqu'un d'autre. */
 export function KudosButton({ workoutId, count, active }: { workoutId: string; count: number; active: boolean }) {
   return (
     <form action={toggleKudos}>

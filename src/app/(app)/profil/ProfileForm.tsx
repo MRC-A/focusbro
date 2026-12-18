@@ -58,7 +58,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       <Field label="Prénom" id="display_name">
         <input id="display_name" name="display_name" defaultValue={profile.display_name} required className={input} />
       </Field>
-      <Field label="Pseudo (pour tes amis)" id="username">
+      <Field label="Pseudo (affiché dans le classement)" id="username">
         <input id="username" name="username" defaultValue={profile.username ?? ""} placeholder="alex_m" className={input} />
       </Field>
       <div className="grid grid-cols-2 gap-3">

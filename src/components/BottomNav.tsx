@@ -14,14 +14,9 @@ const TABS = [
   { href: "/progres", label: "Progrès", icon: icon(<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />) },
   null,
   {
-    href: "/amis",
-    label: "Amis",
-    icon: icon(
-      <>
-        <circle cx="9" cy="8" r="3.5" />
-        <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8" />
-      </>,
-    ),
+    href: "/classement",
+    label: "Classement",
+    icon: icon(<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" />),
   },
   {
     href: "/profil",
