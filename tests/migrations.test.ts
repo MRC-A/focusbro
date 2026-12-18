@@ -172,6 +172,17 @@ describe("communauté (classement global, sans amis)", () => {
     ]);
   });
 
+  it("donne les jours actifs de chacun, par type", async () => {
+    const days = await q<{ user_id: string; muscu: boolean; cardio: boolean }>(
+      TOM,
+      `select user_id, muscu, cardio from public.activity_days(now() - interval '1 day') order by user_id`,
+    );
+    expect(days).toEqual([
+      { user_id: ALEX, muscu: true, cardio: true },
+      { user_id: SARAH, muscu: false, cardio: true },
+    ]);
+  });
+
   it("interdit de forcer une amitié avec link_friends", async () => {
     await expect(q(TOM, `select public.link_friends($1, true)`, [ALEX])).rejects.toThrow(/permission denied/);
   });

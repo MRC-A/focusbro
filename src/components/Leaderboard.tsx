@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { BoardRow } from "@/lib/community/queries";
+import { Avatar } from "./Avatar";
 import {
   BOARD_METRICS,
   BOARD_PERIODS,
@@ -12,7 +13,6 @@ import {
 } from "@/lib/community/ranking";
 
 const PERIOD_WORD: Record<BoardPeriod, string> = { semaine: "cette semaine", mois: "ce mois-ci", annee: "cette année" };
-const AVATAR_COLORS = ["#ff3b3b", "#4da3ff", "#3ddc84", "#ff9f43", "#b48cff", "#ff6fb5"];
 const PODIUM = [
   { place: 2, height: "h-16", medal: "#c9cdd4" },
   { place: 1, height: "h-24", medal: "#ffc83d" },
@@ -22,29 +22,17 @@ const PODIUM = [
 const nameOf = (r: BoardRow) => (r.is_me ? "Toi" : r.username || r.display_name || "Anonyme");
 const ordinal = (n: number) => `${n}${n === 1 ? "er" : "e"}`;
 
-function Avatar({ row, size = 40 }: { row: BoardRow; size?: number }) {
-  const label = (row.username || row.display_name || "?").trim();
-  const color = AVATAR_COLORS[[...row.user_id].reduce((t, c) => t + c.charCodeAt(0), 0) % AVATAR_COLORS.length];
-  return (
-    <span
-      aria-hidden="true"
-      className="flex shrink-0 items-center justify-center rounded-full font-display font-bold uppercase"
-      style={{ width: size, height: size, fontSize: size * 0.4, background: `${color}26`, color, boxShadow: row.is_me ? `0 0 0 2px ${color}` : undefined }}
-    >
-      {label.slice(0, 1)}
-    </span>
-  );
-}
-
 type Props = {
   rows: BoardRow[];
   metric: BoardMetric;
   period: BoardPeriod;
   /** Lien vers le classement pour une autre mesure ou période. */
   hrefFor: (o: { mesure?: BoardMetric; periode?: BoardPeriod }) => string;
+  /** Calendrier de régularité, affiché juste sous ta place. */
+  calendar?: React.ReactNode;
 };
 
-export function Leaderboard({ rows, metric, period, hrefFor }: Props) {
+export function Leaderboard({ rows, metric, period, hrefFor, calendar }: Props) {
   const board = sortBoard(rows, metric);
   const info = BOARD_METRICS.find((m) => m.id === metric)!;
   const myIndex = board.findIndex((r) => r.is_me);
@@ -87,26 +75,31 @@ export function Leaderboard({ rows, metric, period, hrefFor }: Props) {
       </nav>
 
       {me && (
-        <section aria-label="Ta place" className="flex items-center gap-4 rounded-[20px] bg-accent p-[18px] text-bg">
-          <p className="font-display text-[44px] font-bold leading-none">{ordinal(myIndex + 1)}</p>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">
-              sur {board.length} {PERIOD_WORD[period]}
+        <section aria-label="Ta place" className="flex items-center gap-4 rounded-[20px] border border-line bg-surface p-[18px]">
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-accent font-display font-bold text-bg">
+            <span className="text-[30px] leading-none">{myIndex + 1}</span>
+            <span className="mb-3 text-[13px] leading-none">{myIndex === 0 ? "er" : "e"}</span>
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="text-[17px] font-semibold leading-snug">
+              Tu es {ordinal(myIndex + 1)} sur {board.length}
             </p>
-            <p className="text-sm">
-              <b>{formatMetric(metricValue(me, metric), metric)}</b>
-              {metric === "regularite" ? " d'entraînement" : ""}
-              {sentence ? `. ${sentence}` : "."}
+            <p className="text-sm text-muted">
+              {formatMetric(metricValue(me, metric), metric)}
+              {metric === "regularite" ? " d'entraînement" : ""} {PERIOD_WORD[period]}
             </p>
+            {sentence && <p className={`text-sm font-medium ${myIndex === 0 ? "text-good" : "text-warn"}`}>{sentence}</p>}
           </div>
         </section>
       )}
+
+      {calendar}
 
       {podium.length > 0 && (
         <section aria-label="Podium" className="grid grid-cols-3 items-end gap-2">
           {podium.map(({ place, height, medal, row }) => (
             <Link key={row.user_id} href={`/classement/${row.user_id}`} className="flex min-w-0 flex-col items-center gap-1.5 active:opacity-70">
-              <Avatar row={row} size={place === 1 ? 56 : 44} />
+              <Avatar person={row} size={place === 1 ? 56 : 44} />
               <span className={`w-full truncate text-center text-sm ${row.is_me ? "font-semibold text-accent" : "font-medium"}`}>{nameOf(row)}</span>
               <span className="text-xs text-muted tabular-nums">{formatMetric(metricValue(row, metric), metric)}</span>
               <span
@@ -131,7 +124,7 @@ export function Leaderboard({ rows, metric, period, hrefFor }: Props) {
                   className={`flex items-center gap-3 rounded-2xl border p-3 active:opacity-70 ${r.is_me ? "border-accent/60 bg-accent-dim" : "border-line bg-surface"}`}
                 >
                   <span className="w-6 text-center font-display font-bold text-faint">{rank}</span>
-                  <Avatar row={r} size={36} />
+                  <Avatar person={r} size={36} />
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate text-sm ${r.is_me ? "font-semibold text-accent" : "font-medium"}`}>{nameOf(r)}</span>
                     <span className="block truncate text-xs text-faint">

@@ -2,8 +2,10 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { BackButton } from "@/components/BackButton";
 import { workoutLabel } from "@/components/WorkoutList";
-import { leaderboard, publicProfiles } from "@/lib/community/queries";
-import { formatMetric, periodStart, sortBoard } from "@/lib/community/ranking";
+import { DuelCalendar } from "@/components/DuelCalendar";
+import { activityDays, leaderboard, publicProfiles } from "@/lib/community/queries";
+import { buildGrids, formatMetric, gridStart, parisMidnight, periodStart, sortBoard } from "@/lib/community/ranking";
+import { parisToday } from "@/lib/workouts/plans";
 import { formatNumber, formatShortDay } from "@/lib/format";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { listWorkouts } from "@/lib/workouts/queries";
@@ -22,11 +24,13 @@ export default async function UserSummaryPage({ params }: { params: Promise<{ id
   if (!userId) redirect("/login");
 
   const now = new Date();
-  const [people, week, month, workouts] = await Promise.all([
+  const start = gridStart(now);
+  const [people, week, month, workouts, days] = await Promise.all([
     publicProfiles(supabase),
     leaderboard(supabase, periodStart("semaine", now)),
     leaderboard(supabase, periodStart("mois", now)),
     listWorkouts(supabase, { userId: id, since: new Date(now.getTime() - 380 * DAY), limit: 1000 }),
+    id === userId ? Promise.resolve([]) : activityDays(supabase, parisMidnight(start)),
   ]);
   const person = people.find((p) => p.user_id === id);
   if (!person) notFound();
@@ -38,6 +42,10 @@ export default async function UserSummaryPage({ params }: { params: Promise<{ id
   const last30 = workouts.filter((x) => now.getTime() - new Date(x.performed_at).getTime() < 30 * DAY);
   const muscu30 = last30.filter((x) => x.category === "muscu").length;
   const cardio30 = last30.length - muscu30;
+  const meP = people.find((p) => p.user_id === userId);
+  const grids = buildGrids(days, start);
+  const empty = () => Array(28).fill("");
+  const todayIndex = Math.round((new Date(`${parisToday(now)}T12:00:00Z`).getTime() - new Date(`${start}T12:00:00Z`).getTime()) / DAY);
   const name = id === userId ? "Toi" : person.username || person.display_name;
 
   const stats = [
@@ -57,6 +65,14 @@ export default async function UserSummaryPage({ params }: { params: Promise<{ id
         <h1 className="font-display text-[26px] font-bold tracking-tight">{name}</h1>
         {person.username && person.display_name && id !== userId && <p className="text-sm text-faint">{person.display_name}</p>}
       </header>
+
+      {id !== userId && meP && (
+        <DuelCalendar
+          me={{ person: meP, grid: grids.get(userId) ?? empty() }}
+          other={{ person: person, grid: grids.get(id) ?? empty() }}
+          todayIndex={todayIndex}
+        />
+      )}
 
       <div className="grid grid-cols-2 gap-2.5">
         {stats.map((s) => (

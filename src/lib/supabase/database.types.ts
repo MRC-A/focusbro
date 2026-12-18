@@ -206,6 +206,10 @@ export type Database = {
         Args: Record<string, never>;
         Returns: { user_id: string; display_name: string; username: string | null }[];
       };
+      activity_days: {
+        Args: { since: string };
+        Returns: { user_id: string; day: string; muscu: boolean; cardio: boolean }[];
+      };
       leaderboard: {
         Args: { since: string };
         Returns: {

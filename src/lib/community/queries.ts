@@ -77,3 +77,10 @@ export async function kudosFor(supabase: Supabase, workoutId: string) {
   const { data } = await supabase.from("kudos").select("user_id").eq("workout_id", workoutId);
   return (data ?? []).map((k) => k.user_id);
 }
+
+/** Jours actifs (muscu / cardio) de tous les inscrits depuis `since`. */
+export async function activityDays(supabase: Supabase, since: Date) {
+  const { data, error } = await supabase.rpc("activity_days", { since: since.toISOString() });
+  if (error) console.error("activity_days", error.code, error.message);
+  return data ?? [];
+}

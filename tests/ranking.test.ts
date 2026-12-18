@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMetric, parisMidnight, periodStart, sortBoard } from "@/lib/community/ranking";
+import { buildGrids, favoriteWeekday, formatMetric, gridStart, parisMidnight, periodStart, sortBoard } from "@/lib/community/ranking";
 
 const row = (name: string, o: Partial<{ active_days: number; sessions: number; minutes: number; km: number; tonnage_kg: number }>) => ({
   display_name: name,
@@ -37,5 +37,24 @@ describe("classement", () => {
     expect(formatMetric(12.5, "km")).toBe("12,5 km");
     expect(formatMetric(4, "regularite")).toBe("4 jours");
     expect(formatMetric(1, "seances")).toBe("1 séance");
+  });
+
+  it("construit la grille de 4 semaines à partir du lundi", () => {
+    const now = new Date("2026-12-18T10:00:00Z"); // vendredi
+    expect(gridStart(now)).toBe("2026-11-23");
+    const grids = buildGrids(
+      [
+        { user_id: "a", day: "2026-11-23", muscu: true, cardio: false },
+        { user_id: "a", day: "2026-12-18", muscu: true, cardio: true },
+        { user_id: "b", day: "2026-11-30", muscu: false, cardio: true },
+        { user_id: "b", day: "2026-11-01", muscu: true, cardio: false },
+      ],
+      "2026-11-23",
+    );
+    expect(grids.get("a")?.[0]).toBe("m");
+    expect(grids.get("a")?.[25]).toBe("b");
+    expect(grids.get("b")?.filter(Boolean)).toEqual(["c"]);
+    expect(favoriteWeekday(grids.get("b")!)).toBeNull();
+    expect(favoriteWeekday(["m", "", "", "", "", "", "", "m"])).toBe("lundis");
   });
 });

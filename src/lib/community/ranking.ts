@@ -95,3 +95,41 @@ export function positionSentence<T extends Row & { is_me: boolean }>(sorted: T[]
   const gap = metricValue(sorted[i - 1], m) - mine;
   return gap > 0 ? `${formatMetric(Math.round(gap * 10) / 10, m)} de retard sur ${who(sorted[i - 1])}.` : `À égalité avec ${who(sorted[i - 1])}.`;
 }
+
+export type DayCat = "" | "m" | "c" | "b";
+export const GRID_WEEKS = 4;
+
+/** Premier jour (lundi, AAAA-MM-JJ) de la grille : 3 semaines avant le lundi courant. */
+export function gridStart(now: Date = new Date(), weeks = GRID_WEEKS): string {
+  const today = parisToday(now);
+  const weekday = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7;
+  return addDays(today, -weekday - 7 * (weeks - 1));
+}
+
+/** Pour chaque joueur, une case par jour depuis `start` : muscu, cardio, les deux ou repos. */
+export function buildGrids(
+  rows: { user_id: string; day: string; muscu: boolean; cardio: boolean }[],
+  start: string,
+  days = GRID_WEEKS * 7,
+): Map<string, DayCat[]> {
+  const startMs = new Date(`${start}T12:00:00Z`).getTime();
+  const grids = new Map<string, DayCat[]>();
+  for (const r of rows) {
+    const i = Math.round((new Date(`${r.day.slice(0, 10)}T12:00:00Z`).getTime() - startMs) / 86_400_000);
+    if (i < 0 || i >= days) continue;
+    const g = grids.get(r.user_id) ?? Array<DayCat>(days).fill("");
+    g[i] = r.muscu && r.cardio ? "b" : r.muscu ? "m" : r.cardio ? "c" : "";
+    grids.set(r.user_id, g);
+  }
+  return grids;
+}
+
+const WEEKDAYS = ["lundis", "mardis", "mercredis", "jeudis", "vendredis", "samedis", "dimanches"];
+
+/** Jour de la semaine le plus souvent actif (la grille commence un lundi), ou null. */
+export function favoriteWeekday(grid: DayCat[]): string | null {
+  const counts = Array(7).fill(0);
+  grid.forEach((c, i) => c && counts[i % 7]++);
+  const best = Math.max(...counts);
+  return best >= 2 ? WEEKDAYS[counts.indexOf(best)] : null;
+}
