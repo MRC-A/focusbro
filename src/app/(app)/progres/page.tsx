@@ -134,7 +134,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
           ...muscu
             .flatMap((w) => w.exercises.map((e) => ({ ...e, at: w.performed_at })))
             .reduce((m, e) => {
-              const key = e.name.toLowerCase();
+              const key = e.name.trim().toLowerCase();
               const cur = m.get(key) ?? { name: e.name, count: 0, sets: [] as typeof e.sets, lastAt: e.at, loadType: e.load_type ?? null };
               cur.count++;
               cur.loadType ??= e.load_type ?? null;
@@ -152,7 +152,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
           .map((r) => {
             const best = r.loadType === "temps" ? [...r.sets].sort((a, b) => b.reps - a.reps)[0] ?? null : bestSet(r.sets);
             const orm = best && r.loadType !== "temps" ? estimated1RM(best) : null;
-            return { name: r.name, best: formatSet(best, r.loadType), orm: orm ? `${fmt(Math.round(orm * 10) / 10)} kg` : "—", count: r.count };
+            return { key: r.name.trim().toLowerCase(), name: r.name, best: formatSet(best, r.loadType), orm: orm ? `${fmt(Math.round(orm * 10) / 10)} kg` : "—", count: r.count };
           })
       : [];
 
@@ -268,27 +268,27 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
           <h2 id="records-title" className="text-[15px] font-semibold">
             Meilleures séries (12 mois)
           </h2>
+          {records.length > 2 && <p className="-mt-1 text-xs text-faint">Fais glisser, touche une carte pour voir sa courbe.</p>}
           {records.length === 0 ? (
             <p className="text-sm text-muted">Enregistre tes premières séances muscu pour voir tes records.</p>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wide text-faint">
-                  <th className="py-1 font-normal">Exercice</th>
-                  <th className="py-1 font-normal">Meilleure</th>
-                  <th className="py-1 text-right font-normal">1RM est.</th>
-                </tr>
-              </thead>
-              <tbody>
-                {records.map((r) => (
-                  <tr key={r.name} className="border-t border-line">
-                    <td className="py-2 pr-2">{r.name}</td>
-                    <td className="py-2 pr-2 text-muted">{r.best}</td>
-                    <td className="py-2 text-right tabular-nums text-muted">{r.orm}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ul className="-mx-[18px] flex snap-x snap-mandatory gap-2 overflow-x-auto px-[18px] pb-1 [scrollbar-width:none]">
+              {records.map((r) => (
+                <li key={r.key} className="w-[148px] shrink-0 snap-start">
+                  <Link
+                    href={progresHref({ exo: r.key, groupes: splitPeriod })}
+                    scroll={false}
+                    className="flex h-full flex-col gap-1.5 rounded-2xl border border-line bg-bg p-3 active:bg-line"
+                  >
+                    <span className="line-clamp-2 min-h-[2.5em] text-xs leading-tight text-muted">{r.name}</span>
+                    <span className="font-display text-[17px] font-bold leading-tight">{r.best}</span>
+                    <span className="text-[11px] text-faint">
+                      {r.orm === "—" ? `${r.count} séance${r.count > 1 ? "s" : ""}` : `1RM est. ${r.orm}`}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
         </section>
       )}
