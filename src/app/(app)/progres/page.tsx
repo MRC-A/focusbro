@@ -56,7 +56,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
       unit: "",
       long: (v: number) => `${fmt(v)} séance${v > 1 ? "s" : ""}`,
       help: "Nombre de séances (muscu et cardio) chaque semaine, du lundi au dimanche.",
-      color: "bg-accent",
+      color: "bg-muted",
       ref: goal,
     },
     muscu: {
