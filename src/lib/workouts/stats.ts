@@ -4,13 +4,19 @@ type W = { performed_at: string; category: "muscu" | "cardio"; duration_min: num
 
 export type Period = "tout" | "muscu" | "cardio";
 
+/** Index de la semaine (0 = la plus ancienne, weeks-1 = semaine en cours), ou -1 si hors fenêtre. */
+export function weekIndex(performedAt: string, weeks = 12, now = new Date()): number {
+  const start = startOfWeek(now).getTime() - (weeks - 1) * 7 * 86_400_000;
+  const idx = Math.floor((startOfWeek(new Date(performedAt)).getTime() - start) / (7 * 86_400_000));
+  return idx >= 0 && idx < weeks ? idx : -1;
+}
+
 /** Valeur par semaine sur `weeks` semaines (la dernière = semaine en cours). */
 export function weeklySeries(workouts: W[], period: Period, weeks = 12, now = new Date()): number[] {
-  const start = startOfWeek(now).getTime() - (weeks - 1) * 7 * 86_400_000;
   const out = new Array<number>(weeks).fill(0);
   for (const w of workouts) {
-    const idx = Math.floor((startOfWeek(new Date(w.performed_at)).getTime() - start) / (7 * 86_400_000));
-    if (idx < 0 || idx >= weeks) continue;
+    const idx = weekIndex(w.performed_at, weeks, now);
+    if (idx < 0) continue;
     if (period === "tout") out[idx] += 1;
     else if (period === "muscu" && w.category === "muscu") out[idx] += (w.volume ?? 0) / 1000;
     else if (period === "cardio" && w.category === "cardio") out[idx] += (w.duration_min ?? 0) / 60;
