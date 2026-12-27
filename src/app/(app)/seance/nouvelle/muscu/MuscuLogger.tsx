@@ -276,7 +276,7 @@ export function MuscuLogger({
         <div
           role="timer"
           aria-live="off"
-          className="sticky top-2 z-10 flex items-center gap-3 rounded-2xl border border-line bg-surface/95 px-4 py-3 backdrop-blur"
+          className="sticky top-[calc(8px+env(safe-area-inset-top))] z-10 flex items-center gap-3 rounded-2xl border border-line bg-surface/95 px-4 py-3 backdrop-blur"
         >
           <span className="flex-1 text-muted">Repos</span>
           <span className="font-display text-2xl font-bold tabular-nums">
