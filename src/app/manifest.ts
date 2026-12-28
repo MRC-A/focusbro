@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Suivi muscu et cardio, et classement de régularité entre potes.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0a0a0b",
-    theme_color: "#0a0a0b",
+    background_color: "#131110",
+    theme_color: "#131110",
     lang: "fr",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },

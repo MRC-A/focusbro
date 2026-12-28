@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { buttonClass } from "@/components/ui";
 
 /** Partage le lien de l'appli : il suffit de créer un compte pour apparaître dans le classement. */
 export function ShareAppButton() {
@@ -28,7 +29,7 @@ export function ShareAppButton() {
 
   return (
     <div className="flex flex-col gap-2">
-      <button type="button" onClick={share} className="h-12 rounded-xl border border-line text-sm font-semibold text-muted">
+      <button type="button" onClick={share} className={buttonClass.secondary}>
         Inviter des potes
       </button>
       {message && (

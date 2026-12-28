@@ -154,3 +154,21 @@ export function describeEquipment(eq: Equipment | null): string {
   if (plates.length) parts.push(`disques ${plates.map((p) => `${p.count} × ${fmt(p.kg)}`).join(", ")}`);
   return parts.join(" · ");
 }
+
+/**
+ * Ce qu'il faut changer d'un côté pour passer d'un chargement à l'autre.
+ * Ex. [5, 2] → [5, 2, 2] : { add: [2], remove: [] }.
+ */
+export function plateDiff(from: number[], to: number[]): { add: number[]; remove: number[] } {
+  const rest = [...from];
+  const add: number[] = [];
+  for (const p of to) {
+    const i = rest.indexOf(p);
+    if (i >= 0) rest.splice(i, 1);
+    else add.push(p);
+  }
+  return { add, remove: rest };
+}
+
+/** Type de charge d'un exercice, deviné d'après son nom s'il n'a pas été enregistré. */
+export const loadTypeOf = (e: { name: string; load_type?: LoadType | null }): LoadType => e.load_type ?? guessLoadType(e.name);

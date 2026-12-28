@@ -1,147 +1,57 @@
 import Link from "next/link";
 import type { BoardRow } from "@/lib/community/queries";
+import { formatMetric, metricValue, type BoardMetric, type DayCat } from "@/lib/community/ranking";
 import { Avatar } from "./Avatar";
-import {
-  BOARD_METRICS,
-  BOARD_PERIODS,
-  formatMetric,
-  metricValue,
-  positionSentence,
-  sortBoard,
-  type BoardMetric,
-  type BoardPeriod,
-} from "@/lib/community/ranking";
 
-const PERIOD_WORD: Record<BoardPeriod, string> = { semaine: "cette semaine", mois: "ce mois-ci", annee: "cette année" };
-const PODIUM = [
-  { place: 2, height: "h-16", medal: "#c9cdd4" },
-  { place: 1, height: "h-24", medal: "#ffc83d" },
-  { place: 3, height: "h-12", medal: "#d08a52" },
-];
+const cellBackground = (c: DayCat) =>
+  c === "m"
+    ? "var(--color-accent)"
+    : c === "c"
+      ? "var(--color-cardio)"
+      : c === "b"
+        ? "linear-gradient(135deg, var(--color-accent) 50%, var(--color-cardio) 50%)"
+        : "var(--color-raised)";
 
 const nameOf = (r: BoardRow) => (r.is_me ? "Toi" : r.username || r.display_name || "Anonyme");
-const ordinal = (n: number) => `${n}${n === 1 ? "er" : "e"}`;
 
-type Props = {
-  rows: BoardRow[];
-  metric: BoardMetric;
-  period: BoardPeriod;
-  /** Lien vers le classement pour une autre mesure ou période. */
-  hrefFor: (o: { mesure?: BoardMetric; periode?: BoardPeriod }) => string;
-  /** Calendrier de régularité, affiché juste sous ta place. */
-  calendar?: React.ReactNode;
-};
-
-export function Leaderboard({ rows, metric, period, hrefFor, calendar }: Props) {
-  const board = sortBoard(rows, metric);
-  const info = BOARD_METRICS.find((m) => m.id === metric)!;
-  const myIndex = board.findIndex((r) => r.is_me);
-  const me = board[myIndex];
-  const sentence = positionSentence(board, metric);
-  const podium = board.length >= 3 ? PODIUM.map((p) => ({ ...p, row: board[p.place - 1] })) : [];
-  const rest = podium.length ? board.slice(3) : board;
-
+/** Une seule liste : le rang, la valeur et les 4 dernières semaines de chacun, jour par jour. */
+export function Leaderboard({ rows, metric, grids, todayIndex }: { rows: BoardRow[]; metric: BoardMetric; grids: Map<string, DayCat[]>; todayIndex: number }) {
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex items-end justify-between gap-3">
-        <h1 className="font-display text-[26px] font-bold leading-none tracking-tight">Classement</h1>
-        <nav aria-label="Période" className="flex rounded-full bg-surface p-1 text-xs">
-          {BOARD_PERIODS.map((p) => (
+    <ol className="flex flex-col gap-1">
+      {rows.map((r) => {
+        const value = metricValue(r, metric);
+        const grid = grids.get(r.user_id) ?? Array<DayCat>(28).fill("");
+        // Ex æquo : même rang que celui de devant.
+        const rank = rows.findIndex((x) => metricValue(x, metric) === value) + 1;
+        return (
+          <li key={r.user_id}>
             <Link
-              key={p.id}
-              href={hrefFor({ periode: p.id })}
-              scroll={false}
-              aria-current={p.id === period ? "true" : undefined}
-              className={`rounded-full px-3 py-1.5 ${p.id === period ? "bg-ink font-semibold text-bg" : "text-faint"}`}
+              href={`/classement/${r.user_id}`}
+              className={`press grid grid-cols-[26px_40px_1fr_auto] items-center gap-3 rounded-card px-3 py-3 ${r.is_me ? "bg-surface" : ""}`}
             >
-              {p.label}
-            </Link>
-          ))}
-        </nav>
-      </header>
-
-      <nav aria-label="Classer par" className="-mx-5 flex gap-5 overflow-x-auto border-b border-line px-5 text-sm [scrollbar-width:none]">
-        {BOARD_METRICS.map((m) => (
-          <Link
-            key={m.id}
-            href={hrefFor({ mesure: m.id })}
-            scroll={false}
-            aria-current={m.id === metric ? "true" : undefined}
-            className={`-mb-px shrink-0 border-b-2 pb-2.5 ${m.id === metric ? "border-accent font-semibold text-ink" : "border-transparent text-faint"}`}
-          >
-            {m.label}
-          </Link>
-        ))}
-      </nav>
-
-      {me && (
-        <section aria-label="Ta place" className="flex items-center gap-4 rounded-[20px] border border-line bg-surface p-[18px]">
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-accent font-display font-bold text-bg">
-            <span className="text-[30px] leading-none">{myIndex + 1}</span>
-            <span className="mb-3 text-[13px] leading-none">{myIndex === 0 ? "er" : "e"}</span>
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <p className="text-[17px] font-semibold leading-snug">
-              Tu es {ordinal(myIndex + 1)} sur {board.length}
-            </p>
-            <p className="text-sm text-muted">
-              {formatMetric(metricValue(me, metric), metric)}
-              {metric === "regularite" ? " d'entraînement" : ""} {PERIOD_WORD[period]}
-            </p>
-            {sentence && <p className={`text-sm font-medium ${myIndex === 0 ? "text-good" : "text-warn"}`}>{sentence}</p>}
-          </div>
-        </section>
-      )}
-
-      {calendar}
-
-      {podium.length > 0 && (
-        <section aria-label="Podium" className="grid grid-cols-3 items-end gap-2">
-          {podium.map(({ place, height, medal, row }) => (
-            <Link key={row.user_id} href={`/classement/${row.user_id}`} className="flex min-w-0 flex-col items-center gap-1.5 active:opacity-70">
-              <Avatar person={row} size={place === 1 ? 56 : 44} />
-              <span className={`w-full truncate text-center text-sm ${row.is_me ? "font-semibold text-accent" : "font-medium"}`}>{nameOf(row)}</span>
-              <span className="text-xs text-muted tabular-nums">{formatMetric(metricValue(row, metric), metric)}</span>
-              <span
-                className={`flex w-full items-start justify-center rounded-t-xl pt-2 font-display text-xl font-bold ${height}`}
-                style={{ background: `linear-gradient(180deg, ${medal}33, ${medal}0d)`, color: medal }}
-              >
-                {place}
+              <span className={`font-display text-center text-[21px] font-extrabold tabular-nums ${value > 0 && rank === 1 ? "text-accent" : value > 0 ? "" : "text-faint"}`}>
+                {value > 0 ? rank : "–"}
+              </span>
+              <Avatar person={r} size={40} />
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{nameOf(r)}</span>
+                <span className="mt-1.5 flex gap-1" aria-label={`${grid.filter(Boolean).length} jours actifs sur 4 semaines`}>
+                  {[0, 1, 2, 3].map((w) => (
+                    <span key={w} className="grid flex-1 grid-cols-7 gap-[2px]" aria-hidden="true">
+                      {grid.slice(w * 7, w * 7 + 7).map((c, d) => (
+                        <span key={d} className={`h-2.5 rounded-[2px] ${w * 7 + d > todayIndex ? "opacity-30" : ""}`} style={{ background: cellBackground(c) }} />
+                      ))}
+                    </span>
+                  ))}
+                </span>
+              </span>
+              <span className={`min-w-[64px] text-right text-[15px] tabular-nums ${value > 0 ? "font-bold" : "text-faint"}`}>
+                {value > 0 ? formatMetric(value, metric) : "Rien"}
               </span>
             </Link>
-          ))}
-        </section>
-      )}
-
-      {rest.length > 0 && (
-        <ol className="flex flex-col gap-2" start={podium.length ? 4 : 1}>
-          {rest.map((r, i) => {
-            const rank = i + 1 + (podium.length ? 3 : 0);
-            return (
-              <li key={r.user_id}>
-                <Link
-                  href={`/classement/${r.user_id}`}
-                  className={`flex items-center gap-3 rounded-2xl border p-3 active:opacity-70 ${r.is_me ? "border-accent/60 bg-accent-dim" : "border-line bg-surface"}`}
-                >
-                  <span className="w-6 text-center font-display font-bold text-faint">{rank}</span>
-                  <Avatar person={r} size={36} />
-                  <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-sm ${r.is_me ? "font-semibold text-accent" : "font-medium"}`}>{nameOf(r)}</span>
-                    <span className="block truncate text-xs text-faint">
-                      {formatMetric(r.sessions, "seances")} · {formatMetric(r.minutes, "temps")}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-sm font-semibold tabular-nums">{formatMetric(metricValue(r, metric), metric)}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-
-      <p className="-mt-2 text-xs text-faint">
-        <b className="font-semibold text-muted">{info.label} :</b> {info.help} Touche quelqu&apos;un pour voir son résumé.
-      </p>
-    </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

@@ -1,10 +1,12 @@
+import { EFFORTS, effortOf } from "@/lib/effort";
+
 export const inputClass =
-  "h-12 w-full rounded-xl border border-line bg-bg px-4 text-ink placeholder:text-faint focus:border-accent focus:outline-none";
+  "h-12 w-full rounded-control border border-line bg-bg px-4 text-[17px] text-ink placeholder:text-faint focus:border-ink focus:outline-none";
 
 export function Field({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm text-muted">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={id} className="text-[15px] text-muted">
         {label}
       </label>
       {children}
@@ -12,22 +14,21 @@ export function Field({ label, id, children }: { label: string; id: string; chil
   );
 }
 
-export function RpeInput({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+export function EffortInput({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+  const current = effortOf(value);
   return (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-sm text-muted">Intensité ressentie (1 à 10)</legend>
-      <div className="grid grid-cols-10 gap-1">
-        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+    <fieldset>
+      <legend className="mb-2 text-[15px] text-muted">C&apos;était comment ?</legend>
+      <div className="grid grid-cols-4 gap-2">
+        {EFFORTS.map((e) => (
           <button
-            key={n}
+            key={e.rpe}
             type="button"
-            aria-pressed={value === n}
-            onClick={() => onChange(value === n ? null : n)}
-            className={`h-11 rounded-lg border text-sm font-semibold ${
-              value === n ? "border-accent bg-accent text-bg" : "border-line bg-bg text-muted"
-            }`}
+            aria-pressed={current === e}
+            onClick={() => onChange(current === e ? null : e.rpe)}
+            className={`press h-12 rounded-control text-[15px] font-semibold ${current === e ? "bg-ink text-bg" : "bg-raised text-muted"}`}
           >
-            {n}
+            {e.label}
           </button>
         ))}
       </div>

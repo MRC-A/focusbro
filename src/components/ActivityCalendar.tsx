@@ -1,107 +1,70 @@
 import Link from "next/link";
-import { KIND_LABELS, PERIODS, type CalendarMonth, type DayKind, type PeriodMonths } from "@/lib/workouts/calendar";
+import { KIND_LABELS, type CalendarMonth, type DayKind } from "@/lib/workouts/calendar";
 
 const COLOR: Record<DayKind, string> = { muscu: "var(--color-accent)", cardio: "var(--color-cardio)" };
 
 const monthShort = new Intl.DateTimeFormat("fr-FR", { month: "short", timeZone: "UTC" });
 const monthLong = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const date = (m: CalendarMonth) => new Date(Date.UTC(m.year, m.month, 1));
 
-function rangeLabel(months: CalendarMonth[]) {
-  const last = months[0];
-  const first = months[months.length - 1];
-  if (months.length === 1) return cap(monthLong.format(date(last)));
-  const from = cap(monthShort.format(date(first)));
-  const to = monthLong.format(date(last));
-  return first.year === last.year ? `${from} – ${to}` : `${from} ${first.year} – ${to}`;
-}
-
-/** Fond d'une case : rouge muscu, bleu cardio, les deux en bandes si les deux le même jour. */
+/** Fond d'une case : rouge muscu, bleu cardio, moitié-moitié si les deux le même jour. */
 function background(kinds: DayKind[]) {
   if (kinds.length === 1) return COLOR[kinds[0]];
-  const step = 100 / kinds.length;
-  return `linear-gradient(90deg, ${kinds.map((k, i) => `${COLOR[k]} ${i * step}% ${(i + 1) * step}%`).join(", ")})`;
+  return `linear-gradient(135deg, ${COLOR[kinds[0]]} 50%, ${COLOR[kinds[1]]} 50%)`;
 }
 
-export function ActivityCalendar({ months, period }: { months: CalendarMonth[]; period: PeriodMonths }) {
-  const total = months.reduce((n, m) => n + m.count, 0);
-  const used = new Set(months.flatMap((m) => m.cells.flatMap((c) => c?.kinds ?? [])));
+/** Un mois en grand (jours numérotés, touchables) ou plusieurs en petit, le plus récent en dernier. */
+export function ActivityCalendar({ months }: { months: CalendarMonth[] }) {
   const single = months.length === 1;
-
   return (
-    <section aria-labelledby="calendar-title" className="flex flex-col gap-4 rounded-[20px] border border-line bg-surface p-[18px]">
-      <div className="flex items-end justify-between gap-3">
-        <div className="flex flex-col gap-0.5">
-          <h2 id="calendar-title" className="font-display text-xl font-bold leading-tight">
-            {rangeLabel(months)}
-          </h2>
-          <p className="text-xs text-faint">séances</p>
-        </div>
-        <p className="font-display text-[44px] font-bold leading-none text-accent">{total}</p>
-      </div>
-
-      <nav aria-label="Période" className="flex gap-1.5 rounded-[14px] border border-line bg-bg p-1">
-        {PERIODS.map((p) => (
-          <Link
-            key={p}
-            href={p === 6 ? "/" : `/?periode=${p}`}
-            scroll={false}
-            aria-current={p === period ? "page" : undefined}
-            className={`flex h-9 flex-1 items-center justify-center rounded-[10px] text-sm font-semibold ${
-              p === period ? "bg-ink text-bg" : "text-muted"
-            }`}
-          >
-            {p} mois
-          </Link>
-        ))}
-      </nav>
-
-      <div className={`grid gap-x-4 gap-y-5 ${single ? "grid-cols-1" : "grid-cols-3"}`}>
-        {months.map((m) => (
-          <div key={`${m.year}-${m.month}`} className="flex flex-col gap-2">
-            <div className="flex items-baseline justify-between text-xs font-semibold tracking-wider">
-              <span className="uppercase">{monthShort.format(date(m)).replace(".", "")}</span>
-              <span className="text-faint">{m.count}</span>
-            </div>
+    <div className="flex flex-col gap-4">
+      <div className={single ? "" : "grid grid-cols-3 gap-x-4 gap-y-5"}>
+        {[...months].reverse().map((m) => (
+          <div key={`${m.year}-${m.month}`}>
+            <p className="mb-2 flex items-baseline justify-between text-sm">
+              <span className="font-semibold first-letter:uppercase">{(single ? monthLong : monthShort).format(date(m)).replace(".", "")}</span>
+              <span className="text-faint tabular-nums">{single ? `${m.count} séance${m.count > 1 ? "s" : ""}` : m.count}</span>
+            </p>
             <ol className={`grid grid-cols-7 ${single ? "gap-1.5" : "gap-[3px]"}`} aria-label={`${monthLong.format(date(m))} : ${m.count} séances`}>
-              {m.cells.map((c, i) =>
-                c ? (
-                  <li
-                    key={i}
-                    title={c.detail ? `${c.day} : ${c.detail}` : undefined}
-                    className={`aspect-square ${single ? "rounded-md" : "rounded-[3px]"} ${
-                      c.kinds.length ? "" : c.future ? "bg-line/40" : "bg-line"
-                    } ${c.today ? "outline-2 outline-offset-1 outline-ink" : ""}`}
-                    style={c.kinds.length ? { background: background(c.kinds) } : undefined}
-                  >
-                    {single && (
-                      <span className={`flex h-full items-center justify-center text-[11px] ${c.kinds.length ? "font-semibold text-bg" : "text-faint"}`}>
+              {m.cells.map((c, i) => {
+                if (!c) return <li key={i} aria-hidden="true" />;
+                const active = c.kinds.length > 0;
+                const cls = `flex aspect-square w-full items-center justify-center ${single ? "rounded-[10px] text-[15px]" : "rounded-[3px]"} ${
+                  active ? "font-bold text-on-accent" : c.future ? "bg-raised/40 text-faint/60" : "bg-raised text-faint"
+                } ${c.today ? "outline-2 outline-offset-1 outline-ink" : ""}`;
+                const style = active ? { background: background(c.kinds) } : undefined;
+                return (
+                  <li key={i} title={c.detail ? `${c.day} : ${c.detail}` : undefined}>
+                    {single && c.id ? (
+                      <Link href={`/seance/${c.id}`} aria-label={`${c.day} : ${c.detail}`} className={`press ${cls}`} style={style}>
                         {c.day}
+                      </Link>
+                    ) : (
+                      <span className={cls} style={style}>
+                        {single && c.day}
                       </span>
                     )}
                   </li>
-                ) : (
-                  <li key={i} aria-hidden="true" />
-                ),
-              )}
+                );
+              })}
             </ol>
           </div>
         ))}
       </div>
+      <Legend />
+    </div>
+  );
+}
 
-      {used.size > 0 && (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Légende">
-          {(Object.keys(KIND_LABELS) as DayKind[])
-            .filter((k) => used.has(k))
-            .map((k) => (
-              <li key={k} className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[3px]" style={{ background: COLOR[k] }} />
-                {KIND_LABELS[k]}
-              </li>
-            ))}
-        </ul>
-      )}
-    </section>
+export function Legend() {
+  return (
+    <ul className="flex gap-4 text-sm text-faint" aria-label="Légende">
+      {(Object.keys(KIND_LABELS) as DayKind[]).map((k) => (
+        <li key={k} className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[3px]" style={{ background: COLOR[k] }} />
+          {KIND_LABELS[k]}
+        </li>
+      ))}
+    </ul>
   );
 }

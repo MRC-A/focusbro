@@ -10,8 +10,8 @@ export function KudosButton({ workoutId, count, active }: { workoutId: string; c
         type="submit"
         aria-pressed={active}
         aria-label={active ? "Retirer ton bravo" : "Dire bravo"}
-        className={`flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border px-3 text-sm font-semibold ${
-          active ? "border-accent bg-accent-dim text-accent" : "border-line text-muted"
+        className={`flex h-11 min-w-11 items-center justify-center gap-1.5 press rounded-full px-3 text-sm font-semibold ${
+          active ? "bg-accent-dim text-accent" : "bg-surface text-muted"
         }`}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill={active ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">

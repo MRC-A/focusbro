@@ -18,9 +18,10 @@ describe("workoutInputSchema", () => {
 });
 
 describe("semaine", () => {
-  it("commence le lundi", () => {
-    const thursday = new Date(2026, 11, 17, 9, 0);
-    expect(startOfWeek(thursday)).toEqual(new Date(2026, 11, 14));
+  it("commence le lundi à minuit, heure de Paris", () => {
+    expect(startOfWeek(new Date("2026-12-17T09:00:00Z")).toISOString()).toBe("2026-12-13T23:00:00.000Z");
+    // Lundi 0 h 30 à Paris, encore dimanche en UTC : c'est déjà la nouvelle semaine.
+    expect(startOfWeek(new Date("2026-12-20T23:30:00Z")).toISOString()).toBe("2026-12-20T23:00:00.000Z");
   });
 
   it("place les séances sur les bons jours", () => {

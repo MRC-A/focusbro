@@ -14,31 +14,31 @@ export function DuelCalendar({ me, other, todayIndex }: { me: Side; other: Side;
   const theirs = other.grid.filter(Boolean).length;
   const together = me.grid.filter((c, i) => c && other.grid[i]).length;
   // Toi toujours en rouge, l'autre dans sa couleur (violet si la sienne est aussi rouge).
-  const myColor = "#ff3b3b";
+  const myColor = "#ff4438";
   const theirColor = avatarColor(other.person.user_id) === myColor ? "#b48cff" : avatarColor(other.person.user_id);
   const name = other.person.username || other.person.display_name;
   const myFav = favoriteWeekday(me.grid);
   const theirFav = favoriteWeekday(other.grid);
 
   return (
-    <section aria-labelledby="duel-title" className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-4">
-      <h2 id="duel-title" className="text-[15px] font-semibold">
+    <section aria-labelledby="duel-title" className="flex flex-col gap-4 rounded-card bg-surface p-4">
+      <h2 id="duel-title" className="text-[17px] font-bold">
         Duel de régularité
       </h2>
-      <div className="flex items-center justify-between rounded-2xl bg-bg p-3">
+      <div className="flex items-center justify-between">
         <span className="flex items-center gap-2">
           <Avatar person={{ ...me.person, is_me: true }} size={36} color={myColor} />
-          <span className="font-display text-3xl font-bold" style={{ color: myColor }}>
+          <span className="font-display text-3xl font-extrabold" style={{ color: myColor }}>
             {mine}
           </span>
         </span>
-        <span className="text-center text-[11px] leading-tight text-faint">
+        <span className="text-center text-[13px] leading-tight text-faint">
           jours actifs
           <br />
           sur {weeks} semaines
         </span>
         <span className="flex items-center gap-2">
-          <span className="font-display text-3xl font-bold" style={{ color: theirColor }}>
+          <span className="font-display text-3xl font-extrabold" style={{ color: theirColor }}>
             {theirs}
           </span>
           <Avatar person={other.person} size={36} color={theirColor} />
@@ -46,7 +46,7 @@ export function DuelCalendar({ me, other, todayIndex }: { me: Side; other: Side;
       </div>
       <div className="grid grid-cols-7 gap-1.5" role="img" aria-label={`Toi ${mine} jours actifs, ${name} ${theirs}`}>
         {DAYS.map((d, i) => (
-          <span key={i} aria-hidden="true" className="text-center text-[10px] text-faint">
+          <span key={i} aria-hidden="true" className="text-center text-[13px] text-faint">
             {d}
           </span>
         ))}
@@ -54,20 +54,20 @@ export function DuelCalendar({ me, other, todayIndex }: { me: Side; other: Side;
           <span
             key={i}
             aria-hidden="true"
-            className={`relative aspect-square overflow-hidden rounded-md bg-line ${i > todayIndex ? "opacity-30" : ""} ${i === todayIndex ? "ring-1 ring-ink" : ""}`}
+            className={`relative aspect-square overflow-hidden rounded-md bg-raised ${i > todayIndex ? "opacity-30" : ""} ${i === todayIndex ? "ring-1 ring-ink" : ""}`}
           >
             {c && <span className="absolute inset-0" style={{ background: myColor, clipPath: TOP_LEFT }} />}
             {other.grid[i] && <span className="absolute inset-0" style={{ background: theirColor, clipPath: BOTTOM_RIGHT }} />}
           </span>
         ))}
       </div>
-      <p className="text-xs text-muted">
+      <p className="text-[15px] text-muted">
         Vous vous êtes entraînés le même jour <b className="text-ink">{together} fois</b>.
         {theirFav && myFav && theirFav === myFav
           ? ` Vous êtes tous les deux fidèles à vos ${myFav}.`
           : `${theirFav ? ` ${name} ne lâche pas ses ${theirFav}${myFav ? `, toi tes ${myFav}` : ""}.` : myFav ? ` Toi, tu ne lâches pas tes ${myFav}.` : ""}`}
       </p>
-      <div className="flex gap-3 text-[11px] text-muted">
+      <div className="flex gap-3 text-[13px] text-muted">
         <span className="flex items-center gap-1.5">
           <i className="h-2.5 w-2.5" style={{ background: myColor, clipPath: TOP_LEFT }} />
           Toi

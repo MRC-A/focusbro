@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildGrids, favoriteWeekday, formatMetric, gridStart, parisMidnight, periodStart, sortBoard } from "@/lib/community/ranking";
+import { buildGrids, favoriteWeekday, formatMetric, gridStart, periodStart, sortBoard } from "@/lib/community/ranking";
+import { parisMidnight } from "@/lib/paris";
 
 const row = (name: string, o: Partial<{ active_days: number; sessions: number; minutes: number; km: number; tonnage_kg: number }>) => ({
   display_name: name,

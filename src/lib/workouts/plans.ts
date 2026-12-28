@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { addDays, parisToday } from "@/lib/paris";
 import type { Supabase } from "./queries";
 import { LOAD_TYPES, type LoadType } from "./loads";
 import { CARDIO_TYPES, type CardioType } from "./schema";
@@ -84,18 +85,6 @@ function toPlan(row: Record<string, unknown>): Plan {
     distance_km: row.distance_km === null ? null : Number(row.distance_km),
     exercises: Array.isArray(row.exercises) ? (row.exercises as PlanExercise[]) : [],
   };
-}
-
-/** Date du jour (AAAA-MM-JJ) à l'heure de Paris. */
-export function parisToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
-}
-
-/** Ajoute des jours à une date AAAA-MM-JJ. */
-export function addDays(date: string, days: number): string {
-  const d = new Date(`${date}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
 }
 
 /** Libellé relatif : « aujourd'hui », « demain », « hier » ou la date courte. */

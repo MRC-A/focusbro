@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { compareExercise, estimated1RM, volume } from "@/lib/workouts/compare";
 import { activityCalendar, parsePeriod } from "@/lib/workouts/calendar";
-import { addDays, parisToday, planDayLabel } from "@/lib/workouts/plans";
+import { planDayLabel } from "@/lib/workouts/plans";
+import { addDays, parisToday } from "@/lib/paris";
 import { exerciseProgress, practicedExercises } from "@/lib/workouts/progress";
 import { muscleGroups, muscleSplit } from "@/lib/workouts/muscles";
-import { monthCalendar, streakWeeks, weekIndex, weeklySeries } from "@/lib/workouts/stats";
+import { bestStreak, streakWeeks, weekIndex, weeklySeries } from "@/lib/workouts/stats";
 
 describe("comparaison d'exercice", () => {
   it("progrès quand la charge monte", () => {
@@ -73,11 +74,9 @@ describe("stats", () => {
     expect(streakWeeks([...list, w(new Date(2026, 11, 16))], 2, now)).toBe(3);
   });
 
-  it("calendrier : décembre 2026 commence un mardi", () => {
-    const cells = monthCalendar([w(new Date(2026, 11, 15, 18))], 2026, 11);
-    expect(cells[0]).toBeNull();
-    expect(cells[1]).toEqual({ day: 1, cats: [] });
-    expect(cells.find((c) => c?.day === 15)?.cats).toEqual(["muscu"]);
+  it("plus longue série, même interrompue depuis", () => {
+    const week = (d: number) => [w(new Date(2026, 9, d)), w(new Date(2026, 9, d + 1))];
+    expect(bestStreak([...week(6), ...week(13), ...week(20), ...[w(new Date(2026, 11, 15))]], 2, now)).toBe(3);
   });
 });
 
@@ -116,10 +115,10 @@ describe("activityCalendar", () => {
     expect(cal[0].cells.find((c) => c?.day === 18)).toMatchObject({ future: true });
   });
 
-  it("prend 6 mois par défaut", () => {
-    expect(parsePeriod(undefined)).toBe(6);
+  it("prend 3 mois par défaut", () => {
+    expect(parsePeriod(undefined)).toBe(3);
     expect(parsePeriod("12")).toBe(12);
-    expect(parsePeriod("7")).toBe(6);
+    expect(parsePeriod("7")).toBe(3);
   });
 });
 

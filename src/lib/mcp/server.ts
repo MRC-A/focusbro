@@ -5,13 +5,14 @@ import { bestSet, estimated1RM, formatSet, normalizeExerciseName, setCount, volu
 import { nextTimeAdvice } from "@/lib/workouts/advice";
 import { getWorkout, listWorkouts, recentMuscu, workoutReport, type Supabase } from "@/lib/workouts/queries";
 import { CARDIO_TYPES, workoutInputSchema } from "@/lib/workouts/schema";
-import { LOAD_TYPES, describeEquipment, equipmentSchema, feasibleLoads, parseEquipment } from "@/lib/workouts/loads";
+import { LOAD_TYPES, describeEquipment, equipmentSchema, feasibleLoads, loadTypeOf, parseEquipment } from "@/lib/workouts/loads";
 import { streakWeeks } from "@/lib/workouts/stats";
 import { startOfWeek } from "@/lib/workouts/week";
 import type { WorkoutDetail } from "@/lib/workouts/types";
 import { globalFeed, leaderboard, publicProfiles } from "@/lib/community/queries";
 import { BOARD_METRICS, BOARD_PERIODS, formatMetric, metricValue, periodStart, sortBoard } from "@/lib/community/ranking";
-import { parisToday, planInputSchema, planRow, upcomingPlans, type Plan } from "@/lib/workouts/plans";
+import { parisToday } from "@/lib/paris";
+import { planInputSchema, planRow, upcomingPlans, type Plan } from "@/lib/workouts/plans";
 
 type Ctx = { supabase: Supabase; userId: string; appUrl: string };
 
@@ -52,7 +53,12 @@ function summarize(w: WorkoutDetail) {
 async function report(ctx: Ctx, id: string) {
   const w = await getWorkout(ctx.supabase, id);
   if (!w) return null;
-  const comparisons = await workoutReport(ctx.supabase, w);
+  const [comparisons, { data: profile }] = await Promise.all([
+    workoutReport(ctx.supabase, w),
+    ctx.supabase.from("profiles").select("equipment").eq("id", ctx.userId).maybeSingle(),
+  ]);
+  const equipment = parseEquipment(profile?.equipment);
+  const byName = new Map(w.exercises.map((e) => [e.name, e]));
   return {
     seance: summarize(w),
     comparaison: comparisons.map((c) => ({
@@ -61,7 +67,8 @@ async function report(ctx: Ctx, id: string) {
       meilleure_serie: formatSet(c.current),
       precedente: c.previous ? formatSet(c.previous) : null,
       detail: c.detail,
-      prochaine_fois: nextTimeAdvice(c),
+      record: c.record || undefined,
+      prochaine_fois: nextTimeAdvice(c, { sets: byName.get(c.name)?.sets, loadType: loadTypeOf(byName.get(c.name) ?? c), equipment }),
     })),
     lien: `${ctx.appUrl}/seance/${w.id}`,
   };
@@ -174,7 +181,7 @@ export function createMcpServer(ctx: Ctx) {
     {
       title: "Bilan d'une séance",
       description:
-        "Détail complet d'une séance (exercices et séries, ou métriques cardio) et, pour la muscu, la comparaison de chaque exercice avec sa dernière occurrence (progres / stagne / recul / nouveau) et un conseil pour la prochaine fois.",
+        "Détail complet d'une séance (exercices et séries, ou métriques cardio) et, pour la muscu, la comparaison de chaque exercice avec sa dernière occurrence (progres / stagne = niveau tenu / recul / nouveau, plus `record`) et une cible pour la prochaine fois. Le verdict juge le niveau, pas la quantité : une série de moins à charge et reps égales n'est pas un recul. Les échauffements ne sont pas comparés.",
       inputSchema: { id: z.uuid() },
       annotations: { readOnlyHint: true },
     },

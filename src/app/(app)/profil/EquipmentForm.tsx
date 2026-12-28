@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { inputClass } from "@/components/Field";
+import { buttonClass, Icon } from "@/components/ui";
 import { parseDecimal } from "@/lib/datetime";
 import { describeEquipment, type Equipment } from "@/lib/workouts/loads";
 import { saveEquipment } from "./actions";
@@ -46,8 +47,8 @@ export function EquipmentForm({ equipment }: { equipment: Equipment | null }) {
 
   if (!editing) {
     return (
-      <section aria-labelledby="equipment-title" className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-[18px]">
-        <h2 id="equipment-title" className="text-[15px] font-semibold">
+      <section aria-labelledby="equipment-title" className="flex flex-col gap-3 rounded-card bg-surface p-4">
+        <h2 id="equipment-title" className="text-[17px] font-bold">
           Mon matériel
         </h2>
         {message && (
@@ -55,12 +56,12 @@ export function EquipmentForm({ equipment }: { equipment: Equipment | null }) {
             {message.text}
           </p>
         )}
-        <p className="text-sm text-muted">
+        <p className="text-[15px] text-muted">
           {equipment
             ? describeEquipment(equipment)
             : "Indique ta barre, tes haltères et tes disques : la saisie te proposera seulement des charges faisables, avec le chargement par côté."}
         </p>
-        <button type="button" onClick={() => setEditing(true)} className="h-12 rounded-xl border border-line font-semibold">
+        <button type="button" onClick={() => setEditing(true)} className={buttonClass.secondary}>
           {equipment ? "Modifier" : "Renseigner mon matériel"}
         </button>
       </section>
@@ -68,19 +69,19 @@ export function EquipmentForm({ equipment }: { equipment: Equipment | null }) {
   }
 
   return (
-    <section aria-labelledby="equipment-title" className="flex flex-col gap-4 rounded-[20px] border border-line bg-surface p-[18px]">
-      <h2 id="equipment-title" className="text-[15px] font-semibold">
+    <section aria-labelledby="equipment-title" className="flex flex-col gap-4 rounded-card bg-surface p-4">
+      <h2 id="equipment-title" className="text-[17px] font-bold">
         Mon matériel
       </h2>
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="bar_kg" className="text-sm text-muted">
+          <label htmlFor="bar_kg" className="text-[15px] text-muted">
             Barre à vide (kg)
           </label>
           <input id="bar_kg" inputMode="decimal" value={bar} onChange={(e) => setBar(e.target.value)} placeholder="Ex. : 8,7" className={inputClass} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="dumbbell_kg" className="text-sm text-muted">
+          <label htmlFor="dumbbell_kg" className="text-[15px] text-muted">
             Haltère à vide (kg)
           </label>
           <input
@@ -95,7 +96,7 @@ export function EquipmentForm({ equipment }: { equipment: Equipment | null }) {
       </div>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm text-muted">Disques (nombre total, tous côtés confondus)</legend>
+        <legend className="mb-1 text-[15px] text-muted">Disques (nombre total, tous côtés confondus)</legend>
         {plates.map((p, i) => (
           <div key={i} className="grid grid-cols-[1fr_1fr_44px] items-center gap-2">
             <input
@@ -118,37 +119,35 @@ export function EquipmentForm({ equipment }: { equipment: Equipment | null }) {
               type="button"
               aria-label={`Retirer les disques de ${p.kg || "?"} kg`}
               onClick={() => setPlates((rows) => rows.filter((_, k) => k !== i))}
-              className="flex h-11 w-11 items-center justify-center rounded-xl border border-line text-faint"
+              className="press flex h-11 w-11 items-center justify-center text-faint"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
+              <Icon name="close" size={16} />
             </button>
           </div>
         ))}
         <button
           type="button"
           onClick={() => setPlates((rows) => [...rows, { kg: "", count: "" }])}
-          className="h-11 rounded-xl border border-dashed border-line text-sm text-muted"
+          className={buttonClass.quiet}
         >
           + Disque
         </button>
       </fieldset>
 
       {message?.tone === "warn" && (
-        <p role="alert" className="text-sm text-warn">
+        <p role="alert" className="text-[15px] text-warn">
           {message.text}
         </p>
       )}
       <div className="flex gap-2">
-        <button type="button" onClick={() => setEditing(false)} className="h-12 flex-1 rounded-xl border border-line text-muted">
+        <button type="button" onClick={() => setEditing(false)} className={`${buttonClass.secondary} h-14 flex-1`}>
           Annuler
         </button>
         <button
           type="button"
           onClick={submit}
           disabled={saving}
-          className="h-12 flex-[2] rounded-xl bg-accent font-semibold text-bg disabled:opacity-60"
+          className={`${buttonClass.primary} flex-[2]`}
         >
           {saving ? "Enregistrement…" : "Enregistrer"}
         </button>

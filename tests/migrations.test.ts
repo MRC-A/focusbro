@@ -56,6 +56,29 @@ describe("schéma", () => {
     expect(r.rows[0].display_name).toBe("alex");
   });
 
+  it("corrige une séance sans changer son id ni laisser d'anciennes séries", async () => {
+    await as(ALEX, async () => {
+      const save = async (payload: object) =>
+        (await db.query<{ id: string }>(`select public.save_workout($1::jsonb) as id`, [JSON.stringify(payload)])).rows[0].id;
+      const id = await save({ ...muscu, source: "claude", duration_min: 177 });
+      // Même chemin que l'app : un external_id est posé, puis la séance est renvoyée entière.
+      await db.query(`update public.workouts set external_id = $1 where id = $1::uuid`, [id]);
+      const again = await save({
+        ...muscu,
+        source: "claude",
+        external_id: id,
+        duration_min: 62,
+        exercises: [{ name: "Pompes", load_type: "pdc", notes: "mains serrées", sets: [{ reps: 18 }] }],
+      });
+      expect(again).toBe(id);
+      const w = await db.query<{ duration_min: number; source: string }>(`select duration_min, source from public.workouts where id = $1`, [id]);
+      expect(w.rows).toEqual([{ duration_min: 62, source: "claude" }]);
+      const e = await db.query(`select name, notes from public.workout_exercises where workout_id = $1`, [id]);
+      expect(e.rows).toEqual([{ name: "Pompes", notes: "mains serrées" }]);
+      await db.query(`delete from public.workouts where id = $1`, [id]);
+    });
+  });
+
   it("enregistre une séance muscu complète", async () => {
     const id = await as(ALEX, async () => {
       const r = await db.query<{ id: string }>(`select public.save_workout($1) as id`, [JSON.stringify(muscu)]);
