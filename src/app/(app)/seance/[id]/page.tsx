@@ -5,6 +5,7 @@ import { KudosButton } from "@/components/KudosButton";
 import { buttonClass } from "@/components/ui";
 import { formatMinutes, workoutLabel } from "@/components/WorkoutList";
 import { kudosFor, nameOf, publicProfiles } from "@/lib/community/queries";
+import { kudosSentence } from "@/lib/community/wall";
 import { effortOf } from "@/lib/effort";
 import { formatDay, formatNumber } from "@/lib/format";
 import { createClient, getUserId } from "@/lib/supabase/server";
@@ -33,8 +34,8 @@ function headline(verdicts: Verdict[], records: number): string {
   return records > 0 ? `${parts}, dont ${records} record${records > 1 ? "s" : ""}` : parts;
 }
 
-export default async function WorkoutPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ nouvelle?: string }> }) {
-  const [{ id }, { nouvelle }] = await Promise.all([params, searchParams]);
+export default async function WorkoutPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ nouvelle?: string; de?: string }> }) {
+  const [{ id }, { nouvelle, de }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await createClient();
   const userId = await getUserId(supabase);
@@ -76,7 +77,7 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
   return (
     <div className="flex flex-col gap-6">
       <SubHeader
-        href={mine ? "/historique" : "/classement"}
+        href={de === "mur" ? "/classement/mur" : mine ? "/historique" : "/classement"}
         title={workoutLabel(w)}
         sub={[author, !isMuscu && w.title && type, formatDay(w.performed_at)].filter(Boolean).join(" · ")}
         action={
@@ -148,10 +149,11 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
       )}
 
       {mine ? (
-        kudos.length > 0 && <p className="text-[15px] text-muted">Bravo de {kudos.map((k) => nameOf(people, k)).join(", ")}</p>
+        kudos.length > 0 && <p className="text-[15px] text-muted">{kudosSentence(kudos, people, userId)}</p>
       ) : (
-        <div className="flex justify-center">
-          <KudosButton workoutId={w.id} count={kudos.length} active={kudos.includes(userId)} />
+        <div className="flex flex-col items-center gap-2">
+          {kudos.length > 0 && <p className="text-center text-[15px] text-muted">{kudosSentence(kudos, people, userId)}</p>}
+          <KudosButton workoutId={w.id} active={kudos.includes(userId)} />
         </div>
       )}
 

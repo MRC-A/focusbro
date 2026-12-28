@@ -5,7 +5,7 @@ import { Avatar } from "@/components/Avatar";
 import { Barbell } from "@/components/Barbell";
 import { LiveOr } from "@/components/LiveSession";
 import { PlanCard, PlanRows } from "@/components/PlanCard";
-import { SectionTitle } from "@/components/ui";
+import { Icon, SectionTitle } from "@/components/ui";
 import { WorkoutList } from "@/components/WorkoutList";
 import { formatDay } from "@/lib/format";
 import { addDays, mondayOf, parisDay, parisToday } from "@/lib/paris";
@@ -58,9 +58,14 @@ export default async function TodayPage() {
           <h1 className="text-[17px] font-bold leading-tight">Salut {name}</h1>
           <p className="text-[15px] text-faint">{formatDay(now)}</p>
         </div>
-        <Link href="/profil" aria-label="Profil et réglages" className="press rounded-full p-1">
-          <Avatar person={{ user_id: userId, username: profile?.username ?? null, display_name: profile?.display_name ?? "" }} size={42} />
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link href="/classement/mur" aria-label="Mur d'activité" className="press flex h-11 w-11 items-center justify-center rounded-full bg-surface text-kudos">
+            <Icon name="flame" size={22} />
+          </Link>
+          <Link href="/profil" aria-label="Profil et réglages" className="press rounded-full p-1">
+            <Avatar person={{ user_id: userId, username: profile?.username ?? null, display_name: profile?.display_name ?? "" }} size={42} />
+          </Link>
+        </div>
       </header>
 
       <section aria-labelledby="week-title">

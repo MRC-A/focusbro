@@ -16,6 +16,7 @@ const PATHS = {
   journal: <path d="M5 5h14v15H5zM5 10h14M9 3v4M15 3v4" />,
   progress: <path d="M3 17l5.5-6 4 3.5L20 6M15 6h5v5" />,
   ranking: <path d="M4 20v-7h5v7M9.5 20V5h5v15M15 20v-9h5v9" />,
+  flame: <path d="M12 2c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-1.6.6-2.8 1.5-3.8C10 9 12 8 12 2zM6 14a6 6 0 0 0 12 0" />,
 } as const;
 export type IconName = keyof typeof PATHS;
 

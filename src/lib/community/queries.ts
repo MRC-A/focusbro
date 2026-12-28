@@ -9,6 +9,8 @@ export type FeedItem = WorkoutSummary & {
   author: string;
   kudos: number;
   kudoed: boolean;
+  /** Qui a dit bravo, du premier au dernier. */
+  kudos_from: string[];
 };
 
 export type BoardRow = Person & {
@@ -46,22 +48,21 @@ export async function leaderboard(supabase: Supabase, since: Date): Promise<Boar
   }));
 }
 
-/** Dernières séances de tout le monde (sauf les miennes). */
+/** Dernières séances de tout le monde (sans les miennes, sauf `mine`). */
 export async function globalFeed(
   supabase: Supabase,
-  opts: { userId: string; people: Promise<Person[]> | Person[]; days?: number; limit?: number },
+  opts: { userId: string; people: Promise<Person[]> | Person[]; days?: number; limit?: number; mine?: boolean },
 ): Promise<FeedItem[]> {
-  const since = new Date(new Date().getTime() - (opts.days ?? 30) * 86_400_000).toISOString();
-  const [{ data, error }, people] = await Promise.all([
-    supabase
-      .from("workouts")
-      .select("id, user_id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe, kudos(user_id)")
-      .neq("user_id", opts.userId)
-      .gte("performed_at", since)
-      .order("performed_at", { ascending: false })
-      .limit(opts.limit ?? 40),
-    opts.people,
-  ]);
+  const now = new Date();
+  const since = new Date(now.getTime() - (opts.days ?? 30) * 86_400_000).toISOString();
+  const query = supabase
+    .from("workouts")
+    .select("id, user_id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe, kudos(user_id, created_at)")
+    .gte("performed_at", since)
+    .lte("performed_at", now.toISOString())
+    .order("performed_at", { ascending: false })
+    .limit(opts.limit ?? 40);
+  const [{ data, error }, people] = await Promise.all([opts.mine ? query : query.neq("user_id", opts.userId), opts.people]);
   if (error) console.error("feed", error.code, error.message);
   return (data ?? []).map(({ kudos, ...w }) => ({
     ...w,
@@ -69,6 +70,7 @@ export async function globalFeed(
     author: nameOf(people, w.user_id),
     kudos: kudos.length,
     kudoed: kudos.some((k) => k.user_id === opts.userId),
+    kudos_from: kudos.sort((a, b) => a.created_at.localeCompare(b.created_at)).map((k) => k.user_id),
   }));
 }
 

@@ -16,7 +16,7 @@ Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via 
 1. **Fondations** : comptes, schéma Muscu / Cardio, accueil et profil
 2. **Saisie, historique et progrès**
 3. **Serveur MCP pour Claude** (enregistrer, lire l'historique, importer des sorties Strava)
-4. **Amis et partage** : lien d'invitation ou pseudo, classement de régularité, fil d'activité, bravos ← *ici*
+4. **Amis et partage** : lien d'invitation ou pseudo, classement de régularité, mur d'activité (`/classement/mur`) avec les bravos ← *ici*
 
 ### Amis et confidentialité
 
@@ -31,7 +31,7 @@ FocusBro répond à trois moments, et chaque écran n'en sert qu'un :
 - **Pendant** (`/seance/nouvelle/muscu`) : un exercice et une série à la fois, le repos juste au-dessus, les disques à monter dessinés. La séance vit sur l'appareil (`src/lib/draft-store.ts`) jusqu'à l'enregistrement.
 - **Après** (bilan, `Journal`, `Progrès`) : est-ce que ça paie. Les verdicts comparent le niveau, pas la quantité : une série de moins n'est pas un recul (`src/lib/workouts/compare.ts`).
 
-Direction artistique : « fonte », définie dans `src/app/globals.css`. Rouge = muscu et action, bleu = cardio, vert = progrès. Une seule police, Archivo. Un seul bouton rouge par écran.
+Direction artistique : « fonte », définie dans `src/app/globals.css`. Rouge = muscu et action, bleu = cardio, vert = progrès, violet = bravos. Une seule police, Archivo. Un seul bouton rouge par écran.
 
 ## Mise en route
 
