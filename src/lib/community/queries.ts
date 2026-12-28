@@ -48,10 +48,10 @@ export async function leaderboard(supabase: Supabase, since: Date): Promise<Boar
   }));
 }
 
-/** Dernières séances de tout le monde (sans les miennes, sauf `mine`). */
+/** Dernières séances de tout le monde (sans les miennes, sauf `mine`), ou d'une seule personne avec `of`. */
 export async function globalFeed(
   supabase: Supabase,
-  opts: { userId: string; people: Promise<Person[]> | Person[]; days?: number; limit?: number; mine?: boolean },
+  opts: { userId: string; people: Promise<Person[]> | Person[]; days?: number; limit?: number; mine?: boolean; of?: string },
 ): Promise<FeedItem[]> {
   const now = new Date();
   const since = new Date(now.getTime() - (opts.days ?? 30) * 86_400_000).toISOString();
@@ -62,7 +62,7 @@ export async function globalFeed(
     .lte("performed_at", now.toISOString())
     .order("performed_at", { ascending: false })
     .limit(opts.limit ?? 40);
-  const [{ data, error }, people] = await Promise.all([opts.mine ? query : query.neq("user_id", opts.userId), opts.people]);
+  const [{ data, error }, people] = await Promise.all([opts.of ? query.eq("user_id", opts.of) : opts.mine ? query : query.neq("user_id", opts.userId), opts.people]);
   if (error) console.error("feed", error.code, error.message);
   return (data ?? []).map(({ kudos, ...w }) => ({
     ...w,
@@ -80,9 +80,19 @@ export async function kudosFor(supabase: Supabase, workoutId: string) {
   return (data ?? []).map((k) => k.user_id);
 }
 
-/** Jours actifs (muscu / cardio) de tous les inscrits depuis `since`. */
+const PAGE = 1000;
+
+/** Jours actifs (muscu / cardio) de tous les inscrits depuis `since`. Supabase renvoie 1000 lignes au plus : on pagine. */
 export async function activityDays(supabase: Supabase, since: Date) {
-  const { data, error } = await supabase.rpc("activity_days", { since: since.toISOString() });
-  if (error) console.error("activity_days", error.code, error.message);
-  return data ?? [];
+  const out: { user_id: string; day: string; muscu: boolean; cardio: boolean }[] = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .rpc("activity_days", { since: since.toISOString() })
+      .order("day")
+      .order("user_id")
+      .range(out.length, out.length + PAGE - 1);
+    if (error) console.error("activity_days", error.code, error.message);
+    out.push(...(data ?? []));
+    if (!data || data.length < PAGE) return out;
+  }
 }
