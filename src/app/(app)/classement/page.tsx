@@ -31,7 +31,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
       <PageTitle
         action={
           <Link href="/classement/mur" className="press flex h-11 items-center gap-2 rounded-full bg-surface px-4 text-[15px] font-semibold">
-            <Icon name="flame" size={18} />
+            <Icon name="flame" size={18} className="text-kudos" />
             Mur
           </Link>
         }

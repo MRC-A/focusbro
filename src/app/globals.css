@@ -3,7 +3,7 @@
 
 /*
  * Direction artistique « fonte » : gris chauds de disques en fonte, rouge FocusBro pour la muscu
- * et l'action, bleu pour le cardio. Une seule famille, Archivo : large et grasse pour les chiffres
+ * et l'action, bleu pour le cardio, violet pour les bravos. Une seule famille, Archivo : large et grasse pour les chiffres
  * et les titres (comme le poids moulé sur un disque), normale pour le texte.
  */
 @theme {
@@ -23,6 +23,9 @@
   --color-accent-dim: #3a1713;
   --color-cardio: #58a9ff;
   --color-cardio-dim: #14283c;
+  /* Bravos et mur : violet, ni muscu ni cardio. */
+  --color-kudos: #b48cff;
+  --color-kudos-dim: #2a2040;
   --color-warn: #ffb340;
   /* Progrès : vert, pour ne pas le confondre avec le rouge de la marque. */
   --color-good: #56d68f;

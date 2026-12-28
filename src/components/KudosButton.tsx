@@ -12,7 +12,7 @@ export function KudosButton({ workoutId, active }: { workoutId: string; active: 
         aria-pressed={active}
         aria-label={active ? "Retirer ton bravo" : "Dire bravo"}
         className={`flex h-11 min-w-11 items-center justify-center gap-1.5 press rounded-full px-3 text-sm font-semibold ${
-          active ? "bg-accent-dim text-accent" : "bg-surface text-muted"
+          active ? "bg-kudos-dim text-kudos" : "bg-surface text-muted"
         }`}
       >
         <Icon name="flame" size={18} className={active ? "fill-current" : undefined} />

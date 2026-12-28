@@ -59,7 +59,7 @@ function WallItem({ w, people, me }: { w: FeedItem; people: Person[]; me: string
         </Link>
         {w.kudos > 0 && (
           <p className="mt-1.5 flex items-start gap-1.5 text-[15px] leading-snug">
-            <Icon name="flame" size={16} className="mt-0.5 fill-current text-accent" />
+            <Icon name="flame" size={16} className="mt-0.5 fill-current text-kudos" />
             <span className="min-w-0 break-words">{kudosSentence(w.kudos_from, people, me)}</span>
           </p>
         )}

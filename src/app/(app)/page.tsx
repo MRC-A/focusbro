@@ -59,7 +59,7 @@ export default async function TodayPage() {
           <p className="text-[15px] text-faint">{formatDay(now)}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/classement/mur" aria-label="Mur d'activité" className="press flex h-11 w-11 items-center justify-center rounded-full bg-surface text-muted">
+          <Link href="/classement/mur" aria-label="Mur d'activité" className="press flex h-11 w-11 items-center justify-center rounded-full bg-surface text-kudos">
             <Icon name="flame" size={22} />
           </Link>
           <Link href="/profil" aria-label="Profil et réglages" className="press rounded-full p-1">
