@@ -1,4 +1,4 @@
-import { addDays, mondayOf, parisMidnight, parisToday } from "@/lib/paris";
+import { addDays, daysBetween, mondayOf, parisMidnight, parisToday } from "@/lib/paris";
 
 export const BOARD_METRICS = [
   { id: "regularite", label: "Régularité" },
@@ -87,18 +87,38 @@ export function positionSentence<T extends Row & { is_me: boolean }>(sorted: T[]
 }
 
 export type DayCat = "" | "m" | "c" | "b";
-export const GRID_WEEKS = 4;
 
-/** Premier jour (lundi, AAAA-MM-JJ) de la grille : 3 semaines avant le lundi courant. */
-export function gridStart(now: Date = new Date(), weeks = GRID_WEEKS): string {
-  return addDays(mondayOf(now), -7 * (weeks - 1));
+/**
+ * Jours couverts par la frise : la semaine, le mois ou l'année entière (les jours à venir restent en creux).
+ * L'année part du lundi de sa première semaine, pour se découper en semaines pleines.
+ */
+export function stripRange(period: BoardPeriod, now: Date = new Date()): { start: string; days: number } {
+  const today = parisToday(now);
+  if (period === "semaine") return { start: mondayOf(now), days: 7 };
+  if (period === "mois") {
+    const start = `${today.slice(0, 7)}-01`;
+    return { start, days: Number(addDays(`${addDays(start, 31).slice(0, 7)}-01`, -1).slice(8)) };
+  }
+  const year = today.slice(0, 4);
+  const start = mondayOf(`${year}-01-01T12:00:00Z`);
+  return { start, days: 7 * Math.ceil((daysBetween(start, `${year}-12-31`) + 1) / 7) };
+}
+
+/** Regroupe les jours par semaine : ce qui a été fait, et combien de jours. */
+export function weekCells(grid: DayCat[]): { cat: DayCat; days: number }[] {
+  return Array.from({ length: Math.ceil(grid.length / 7) }, (_, i) => {
+    const week = grid.slice(i * 7, i * 7 + 7);
+    const muscu = week.some((c) => c === "m" || c === "b");
+    const cardio = week.some((c) => c === "c" || c === "b");
+    return { cat: muscu && cardio ? "b" : muscu ? "m" : cardio ? "c" : "", days: week.filter(Boolean).length };
+  });
 }
 
 /** Pour chaque joueur, une case par jour depuis `start` : muscu, cardio, les deux ou repos. */
 export function buildGrids(
   rows: { user_id: string; day: string; muscu: boolean; cardio: boolean }[],
   start: string,
-  days = GRID_WEEKS * 7,
+  days: number,
 ): Map<string, DayCat[]> {
   const startMs = new Date(`${start}T12:00:00Z`).getTime();
   const grids = new Map<string, DayCat[]>();
@@ -112,12 +132,15 @@ export function buildGrids(
   return grids;
 }
 
-const WEEKDAYS = ["lundis", "mardis", "mercredis", "jeudis", "vendredis", "samedis", "dimanches"];
+const DUEL = [
+  { metric: "regularite", label: "Régularité" },
+  { metric: "temps", label: "Temps" },
+  { metric: "tonnage", label: "Soulevé" },
+  { metric: "km", label: "Distance" },
+] as const satisfies { metric: BoardMetric; label: string }[];
 
-/** Jour de la semaine le plus souvent actif (la grille commence un lundi), ou null. */
-export function favoriteWeekday(grid: DayCat[]): string | null {
-  const counts = Array(7).fill(0);
-  grid.forEach((c, i) => c && counts[i % 7]++);
-  const best = Math.max(...counts);
-  return best >= 2 ? WEEKDAYS[counts.indexOf(best)] : null;
+/** Face-à-face mesure par mesure. Les mesures à zéro des deux côtés ne comptent pas. */
+export function duel(me: Row, other: Row) {
+  const lines = DUEL.map(({ metric, label }) => ({ metric, label, mine: metricValue(me, metric), theirs: metricValue(other, metric) })).filter((l) => l.mine > 0 || l.theirs > 0);
+  return { lines, won: lines.filter((l) => l.mine > l.theirs).length, lost: lines.filter((l) => l.mine < l.theirs).length };
 }

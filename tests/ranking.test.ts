@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildGrids, favoriteWeekday, formatMetric, gridStart, periodStart, sortBoard } from "@/lib/community/ranking";
+import { buildGrids, duel, formatMetric, periodStart, sortBoard, stripRange, weekCells } from "@/lib/community/ranking";
 import { parisMidnight } from "@/lib/paris";
 
 const row = (name: string, o: Partial<{ active_days: number; sessions: number; minutes: number; km: number; tonnage_kg: number }>) => ({
@@ -40,22 +40,44 @@ describe("classement", () => {
     expect(formatMetric(1, "seances")).toBe("1 séance");
   });
 
-  it("construit la grille de 4 semaines à partir du lundi", () => {
-    const now = new Date("2026-12-18T10:00:00Z"); // vendredi
-    expect(gridStart(now)).toBe("2026-11-23");
+  it("place chaque séance sur la frise du mois", () => {
+    const { start, days } = stripRange("mois", new Date("2026-12-18T10:00:00Z"));
+    expect([start, days]).toEqual(["2026-12-01", 31]);
     const grids = buildGrids(
       [
-        { user_id: "a", day: "2026-11-23", muscu: true, cardio: false },
+        { user_id: "a", day: "2026-12-01", muscu: true, cardio: false },
         { user_id: "a", day: "2026-12-18", muscu: true, cardio: true },
-        { user_id: "b", day: "2026-11-30", muscu: false, cardio: true },
-        { user_id: "b", day: "2026-11-01", muscu: true, cardio: false },
+        { user_id: "b", day: "2026-12-31", muscu: false, cardio: true },
+        { user_id: "b", day: "2026-11-30", muscu: true, cardio: false },
       ],
-      "2026-11-23",
+      start,
+      days,
     );
     expect(grids.get("a")?.[0]).toBe("m");
-    expect(grids.get("a")?.[25]).toBe("b");
+    expect(grids.get("a")?.[17]).toBe("b");
     expect(grids.get("b")?.filter(Boolean)).toEqual(["c"]);
-    expect(favoriteWeekday(grids.get("b")!)).toBeNull();
-    expect(favoriteWeekday(["m", "", "", "", "", "", "", "m"])).toBe("lundis");
+    expect(grids.get("b")?.[30]).toBe("c");
+  });
+
+  it("couvre la semaine, les mois courts et l'année en semaines pleines", () => {
+    expect(stripRange("semaine", new Date("2026-12-18T10:00:00Z"))).toEqual({ start: "2026-12-14", days: 7 });
+    expect(stripRange("mois", new Date("2028-02-10T10:00:00Z")).days).toBe(29);
+    // 2026 commence un jeudi : la frise part du lundi 29 décembre 2025.
+    expect(stripRange("annee", new Date("2026-12-18T10:00:00Z"))).toEqual({ start: "2025-12-29", days: 53 * 7 });
+  });
+
+  it("résume chaque semaine de l'année", () => {
+    expect(weekCells(["m", "", "c", "", "", "", "", "", "", "", "", "", "", "", "m", "m"])).toEqual([
+      { cat: "b", days: 2 },
+      { cat: "", days: 0 },
+      { cat: "m", days: 2 },
+    ]);
+  });
+
+  it("compte le face-à-face en ignorant les mesures vides", () => {
+    const base = { username: null, display_name: "", sessions: 0, active_days: 0, km: 0, minutes: 0, tonnage_kg: 0 };
+    const d = duel({ ...base, active_days: 4, minutes: 90 }, { ...base, active_days: 3, minutes: 120, tonnage_kg: 500 });
+    expect(d.lines.map((l) => l.metric)).toEqual(["regularite", "temps", "tonnage"]);
+    expect([d.won, d.lost]).toEqual([1, 2]);
   });
 });
