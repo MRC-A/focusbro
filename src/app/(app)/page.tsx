@@ -5,8 +5,10 @@ import { Avatar } from "@/components/Avatar";
 import { Barbell } from "@/components/Barbell";
 import { LiveOr } from "@/components/LiveSession";
 import { PlanCard, PlanRows } from "@/components/PlanCard";
-import { Icon, SectionTitle } from "@/components/ui";
+import { SectionTitle } from "@/components/ui";
+import { WallLink } from "@/components/WallLink";
 import { WorkoutList } from "@/components/WorkoutList";
+import { unseenKudos } from "@/lib/community/wall-seen";
 import { formatDay } from "@/lib/format";
 import { addDays, mondayOf, parisDay, parisToday } from "@/lib/paris";
 import { createClient, getUserId } from "@/lib/supabase/server";
@@ -26,10 +28,11 @@ export default async function TodayPage() {
   if (!userId) redirect("/login");
 
   const now = new Date();
-  const [{ data: profile }, workouts, plans] = await Promise.all([
+  const [{ data: profile }, workouts, plans, unseen] = await Promise.all([
     supabase.from("profiles").select("display_name, username, weekly_goal").eq("id", userId).maybeSingle(),
     listWorkouts(supabase, { userId, since: new Date(now.getTime() - 380 * 86_400_000), limit: 800 }),
     upcomingPlans(supabase, { userId, limit: 6 }),
+    unseenKudos(supabase, userId),
   ]);
 
   const goal = profile?.weekly_goal ?? 4;
@@ -59,9 +62,7 @@ export default async function TodayPage() {
           <p className="text-[15px] text-faint">{formatDay(now)}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/classement/mur" aria-label="Mur d'activité" className="press flex h-11 w-11 items-center justify-center rounded-full bg-surface text-kudos">
-            <Icon name="flame" size={22} />
-          </Link>
+          <WallLink unseen={unseen} />
           <Link href="/profil" aria-label="Profil et réglages" className="press rounded-full p-1">
             <Avatar person={{ user_id: userId, username: profile?.username ?? null, display_name: profile?.display_name ?? "" }} size={42} />
           </Link>

@@ -9,6 +9,7 @@ import { workoutLabel, workoutMeta } from "@/components/WorkoutList";
 import { globalFeed, publicProfiles, type FeedItem, type Person } from "@/lib/community/queries";
 import { groupByDay, kudosSentence } from "@/lib/community/wall";
 import { createClient, getUserId } from "@/lib/supabase/server";
+import { MarkSeen } from "./MarkSeen";
 
 export const metadata: Metadata = { title: "Mur d'activité" };
 
@@ -18,11 +19,13 @@ export default async function WallPage() {
   const userId = await getUserId(supabase);
   if (!userId) redirect("/login");
 
+  const at = new Date().toISOString();
   const people = await publicProfiles(supabase);
   const days = groupByDay(await globalFeed(supabase, { userId, people, mine: true }));
 
   return (
     <div className="flex flex-col gap-6">
+      <MarkSeen at={at} />
       <SubHeader href="/classement" back="Classement" title="Mur d'activité" />
       {days.length === 0 && <p className="text-[17px] text-muted">Aucune séance ces 30 derniers jours. À toi d&apos;ouvrir.</p>}
       {days.map((d) => (
