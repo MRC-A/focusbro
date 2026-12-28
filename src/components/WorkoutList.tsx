@@ -26,7 +26,7 @@ export function workoutMeta(w: WorkoutSummary) {
     .join(" · ");
 }
 
-export function WorkoutRow({ w, trailing }: { w: WorkoutSummary; trailing?: React.ReactNode }) {
+function WorkoutRow({ w }: { w: WorkoutSummary }) {
   return (
     <div className="flex min-h-16 items-center gap-3">
       <Link href={`/seance/${w.id}`} className="press flex min-w-0 flex-1 items-center gap-3.5 py-2.5">
@@ -35,9 +35,8 @@ export function WorkoutRow({ w, trailing }: { w: WorkoutSummary; trailing?: Reac
           <span className="block truncate font-semibold">{workoutLabel(w)}</span>
           <span className="block truncate text-sm text-faint">{workoutMeta(w)}</span>
         </span>
-        {!trailing && <Icon name="chevron" size={18} className="text-faint" />}
+        <Icon name="chevron" size={18} className="text-faint" />
       </Link>
-      {trailing}
     </div>
   );
 }

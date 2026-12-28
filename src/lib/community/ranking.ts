@@ -1,11 +1,11 @@
 import { addDays, mondayOf, parisMidnight, parisToday } from "@/lib/paris";
 
 export const BOARD_METRICS = [
-  { id: "regularite", label: "Régularité", help: "Nombre de jours où chacun s'est entraîné, peu importe combien de séances." },
-  { id: "seances", label: "Séances", help: "Nombre de séances, muscu et cardio." },
-  { id: "temps", label: "Temps", help: "Durée totale d'entraînement." },
-  { id: "km", label: "Km", help: "Distance totale des séances cardio." },
-  { id: "tonnage", label: "Tonnage", help: "Poids total soulevé en muscu : charge × répétitions." },
+  { id: "regularite", label: "Régularité" },
+  { id: "seances", label: "Séances" },
+  { id: "temps", label: "Temps" },
+  { id: "km", label: "Km" },
+  { id: "tonnage", label: "Tonnage" },
 ] as const;
 export type BoardMetric = (typeof BOARD_METRICS)[number]["id"];
 
@@ -16,7 +16,6 @@ export const BOARD_PERIODS = [
 ] as const;
 export type BoardPeriod = (typeof BOARD_PERIODS)[number]["id"];
 
-export const parseMetric = (v?: string): BoardMetric => BOARD_METRICS.find((m) => m.id === v)?.id ?? "regularite";
 export const parsePeriod = (v?: string): BoardPeriod => BOARD_PERIODS.find((p) => p.id === v)?.id ?? "semaine";
 
 /** Début de la période (lundi, 1er du mois ou 1er janvier), heure de Paris. */
