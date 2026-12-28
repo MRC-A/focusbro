@@ -16,7 +16,7 @@ Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via 
 1. **Fondations** : comptes, schéma Muscu / Cardio, accueil et profil
 2. **Saisie, historique et progrès**
 3. **Serveur MCP pour Claude** (enregistrer, lire l'historique, importer des sorties Strava)
-4. **Amis et partage** : lien d'invitation ou pseudo, classement de régularité, fil d'activité, bravos ← *ici*
+4. **Amis et partage** : lien d'invitation ou pseudo, classement de régularité, mur d'activité (`/classement/mur`) avec les bravos ← *ici*
 
 ### Amis et confidentialité
 

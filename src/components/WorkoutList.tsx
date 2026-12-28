@@ -14,10 +14,10 @@ export function formatMinutes(min: number) {
   return min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}` : `${min} min`;
 }
 
-/** « Mar. 22 déc. · Padel · 1 h 30 · 5,2 km » */
-export function workoutMeta(w: WorkoutSummary) {
+/** « Mar. 22 déc. · Padel · 1 h 30 · 5,2 km » (sans la date si la liste est déjà rangée par jour) */
+export function workoutMeta(w: WorkoutSummary, { date = true } = {}) {
   return [
-    formatShortDay(w.performed_at),
+    date && formatShortDay(w.performed_at),
     w.category === "cardio" && w.title && CARDIO_LABELS[w.cardio_type ?? "autre"],
     w.duration_min && formatMinutes(w.duration_min),
     w.distance_km && `${formatNumber(w.distance_km)} km`,
