@@ -18,11 +18,13 @@ export type WeekBar = {
   /** "du 8 au 14 déc." */
   range: string;
   sessions: WeekSession[];
+  /** Barre découpée en blocs, un par séance (rouge muscu, bleu cardio), au lieu d'une couleur unie. */
+  blocks?: ("muscu" | "cardio")[];
 };
 
 const HEIGHT = 128;
 
-export function WeeklyBars({ title, bars, goal, color }: { title: string; bars: WeekBar[]; goal: number | null; color: string }) {
+export function WeeklyBars({ title, bars, goal, color = "bg-muted" }: { title: string; bars: WeekBar[]; goal: number | null; color?: string }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const max = Math.max(...bars.map((b) => b.value), goal ?? 0, 1);
@@ -44,11 +46,21 @@ export function WeeklyBars({ title, bars, goal, color }: { title: string; bars: 
             aria-label={`Semaine ${b.range} : ${b.long}`}
             className="press flex h-full flex-1 origin-bottom flex-col items-center justify-end gap-1"
           >
-            {b.value > 0 && <span className="text-[12px] leading-none tabular-nums text-muted">{b.short}</span>}
-            <span
-              className={`block w-full rounded-[5px] ${b.value ? color : "bg-raised"} ${b.value && i < bars.length - 1 ? "opacity-60" : ""}`}
-              style={{ height: Math.max(4, h(b.value)) }}
-            />
+            {b.value > 0 && (
+              <span className={`text-[13px] leading-none tabular-nums ${goal !== null && b.value >= goal ? "font-extrabold text-ink" : "text-faint"}`}>{b.short}</span>
+            )}
+            {b.blocks?.length ? (
+              <span className="flex w-full flex-col-reverse gap-[3px]" style={{ height: h(b.value) }}>
+                {b.blocks.map((c, k) => (
+                  <span key={k} className={`w-full flex-1 rounded-[5px] ${catBg(c)} ${goal !== null && b.value < goal && i < bars.length - 1 ? "opacity-45" : ""}`} />
+                ))}
+              </span>
+            ) : (
+              <span
+                className={`block w-full rounded-[5px] ${b.value ? color : "bg-raised"} ${b.value && i < bars.length - 1 ? "opacity-60" : ""}`}
+                style={{ height: Math.max(4, h(b.value)) }}
+              />
+            )}
           </button>
         ))}
         {goal !== null && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t-2 border-dotted border-ink/50" style={{ bottom: h(goal) }} />}

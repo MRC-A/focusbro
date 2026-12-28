@@ -1,20 +1,23 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ActivityCalendar } from "@/components/ActivityCalendar";
 import { Avatar } from "@/components/Avatar";
 import { Barbell } from "@/components/Barbell";
 import { LiveOr } from "@/components/LiveSession";
 import { PlanCard, PlanRows } from "@/components/PlanCard";
-import { buttonClass, SectionTitle } from "@/components/ui";
+import { SectionTitle } from "@/components/ui";
 import { WorkoutList } from "@/components/WorkoutList";
 import { formatDay } from "@/lib/format";
-import { mondayOf, parisDay, parisToday } from "@/lib/paris";
+import { addDays, mondayOf, parisDay, parisToday } from "@/lib/paris";
 import { createClient, getUserId } from "@/lib/supabase/server";
+import { activityCalendar } from "@/lib/workouts/calendar";
 import { upcomingPlans } from "@/lib/workouts/plans";
 import { listWorkouts } from "@/lib/workouts/queries";
 import { streakWeeks } from "@/lib/workouts/stats";
 import { suggestToday, weekHeadline, type Suggestion } from "@/lib/workouts/suggest";
 import { weekGrid } from "@/lib/workouts/week";
 
+const monthName = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "Europe/Paris" });
 const DAYS = ["L", "M", "M", "J", "V", "S", "D"];
 
 export default async function TodayPage() {
@@ -39,6 +42,14 @@ export default async function TodayPage() {
   const name = profile?.username || profile?.display_name || "toi";
   const main = plans.find((p) => p.planned_for <= today);
   const others = plans.filter((p) => p !== main).slice(0, 3);
+
+  // Le mois en cours, comparé au mois dernier arrêté au même jour (sinon le mois entamé a toujours l'air en retard).
+  const [month] = activityCalendar(workouts, 1, now);
+  const inMonth = (prefix: string) => workouts.filter((w) => parisDay(w.performed_at).startsWith(prefix));
+  const muscuCount = inMonth(today.slice(0, 7)).filter((w) => w.category === "muscu").length;
+  const lastMonth = addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
+  const previous = inMonth(lastMonth).filter((w) => parisDay(w.performed_at).slice(8) <= today.slice(8)).length;
+  const gap = month.count - previous;
 
   return (
     <div className="flex flex-col gap-6">
@@ -100,29 +111,59 @@ export default async function TodayPage() {
       )}
 
       {workouts.length > 0 && (
+        <section aria-labelledby="month-title">
+          <SectionTitle id="month-title" action={<JournalLink />}>
+            <span className="inline-block first-letter:uppercase">{monthName.format(now)}</span>
+          </SectionTitle>
+          <p className="mb-3 text-[15px] text-muted">
+            <b className="text-ink">
+              {month.count} séance{month.count > 1 ? "s" : ""}
+            </b>
+            {muscuCount > 0 && `, ${muscuCount} muscu`}
+            {month.count - muscuCount > 0 && `, ${month.count - muscuCount} cardio`}
+            {previous > 0 && (
+              <>
+                <br />
+                <span className={gap > 0 ? "text-good" : gap < 0 ? "text-warn" : ""}>
+                  {gap === 0 ? "Autant que" : `${Math.abs(gap)} de ${gap > 0 ? "plus" : "moins"} que`} le mois dernier à la même date
+                </span>
+              </>
+            )}
+          </p>
+          <ActivityCalendar months={[month]} compact />
+        </section>
+      )}
+
+      {workouts.length > 0 && (
         <section aria-labelledby="last-title">
-          <SectionTitle id="last-title">Dernière séance</SectionTitle>
-          <WorkoutList workouts={workouts.slice(0, 1)} />
+          <SectionTitle id="last-title">Dernières séances</SectionTitle>
+          <WorkoutList workouts={workouts.slice(0, 3)} />
         </section>
       )}
     </div>
   );
 }
 
-/** Rien de prévu : l'app propose quoi faire et dit pourquoi. */
-function SuggestionCard({ s }: { s: Suggestion }) {
-  const href = s.kind === "muscu" ? `/seance/nouvelle/muscu?${s.fromId ? `depuis=${s.fromId}` : "vide=1"}` : s.kind === "cardio" ? `/seance/nouvelle/cardio?type=${s.type}` : "/seance/nouvelle";
+function JournalLink() {
   return (
-    <section aria-label="Suggestion du jour" className="rounded-card bg-surface p-5">
-      <p className="text-[15px] text-faint">{s.kind === "repos" ? "Aujourd'hui" : "Suggestion du jour"}</p>
-      <h2 className="font-display mt-0.5 text-[24px] font-extrabold leading-tight text-balance">{s.kind === "repos" ? "Repos" : s.title}</h2>
-      <p className="mt-1.5 text-muted">{s.reason}</p>
-      <Link href={href} className={`${s.kind === "repos" ? buttonClass.secondary : buttonClass.primary} mt-4`}>
-        {s.kind === "repos" ? "Ajouter quand même une séance" : s.kind === "cardio" ? "Noter ma sortie" : "Commencer"}
-      </Link>
-      {s.kind !== "repos" && (
-        <Link href="/seance/nouvelle" className={`${buttonClass.quiet} mt-1 -mb-2`}>
-          Autre chose
+    <Link href="/historique" className="press -mr-2 flex h-11 items-center px-2 text-[15px] text-muted">
+      Tout voir
+    </Link>
+  );
+}
+
+/** Rien de prévu : l'app propose quoi faire et dit pourquoi, sans prendre toute la place. */
+function SuggestionCard({ s }: { s: Suggestion }) {
+  const href = s.kind === "muscu" ? `/seance/nouvelle/muscu?${s.fromId ? `depuis=${s.fromId}` : "vide=1"}` : s.kind === "cardio" ? `/seance/nouvelle/cardio?type=${s.type}` : null;
+  return (
+    <section aria-label="Suggestion du jour" className="flex items-center gap-3 rounded-card bg-surface p-4">
+      <div className="min-w-0 flex-1">
+        <h2 className="text-[17px] font-bold leading-tight">{s.kind === "repos" ? "Repos aujourd'hui" : s.title}</h2>
+        <p className="mt-1 text-sm leading-snug text-muted">{s.reason}</p>
+      </div>
+      {href && (
+        <Link href={href} className="press flex h-12 shrink-0 items-center rounded-control bg-accent px-4 text-[15px] font-bold text-on-accent">
+          {s.kind === "cardio" ? "Noter" : "Commencer"}
         </Link>
       )}
     </section>

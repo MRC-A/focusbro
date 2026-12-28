@@ -51,3 +51,22 @@ export function bestStreak(workouts: W[], goal: number, now = new Date()): numbe
   }
   return best;
 }
+
+/**
+ * Lecture franche des 8 dernières semaines complètes (la semaine en cours, pas finie, est ignorée) :
+ * 4 semaines contre les 4 d'avant, et l'objectif.
+ */
+export function regularityTrend(series: number[], goal: number): { recent: number; before: number; tone: "good" | "flat" | "warn"; text: string } {
+  const full = series.slice(0, -1);
+  const sum = (l: number[]) => l.reduce((t, v) => t + v, 0);
+  const last = full.slice(-4);
+  const recent = sum(last);
+  const before = sum(full.slice(-8, -4));
+  const reached = last.filter((v) => v >= goal).length;
+  const base = { recent, before };
+  if (recent === 0) return { ...base, tone: "warn", text: before > 0 ? "À l'arrêt depuis 4 semaines" : "Rien ces 4 dernières semaines" };
+  if (reached === last.length) return { ...base, tone: "good", text: recent > before ? "Tu accélères, objectif tenu chaque semaine" : "Objectif tenu chaque semaine" };
+  if (recent < before) return { ...base, tone: "warn", text: `Tu ralentis, objectif tenu ${reached} semaine${reached > 1 ? "s" : ""} sur 4` };
+  if (recent > before) return { ...base, tone: "good", text: `En hausse, objectif tenu ${reached} semaine${reached > 1 ? "s" : ""} sur 4` };
+  return { ...base, tone: "flat", text: `Stable, objectif tenu ${reached} semaine${reached > 1 ? "s" : ""} sur 4` };
+}

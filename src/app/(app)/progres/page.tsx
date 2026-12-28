@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Legend } from "@/components/ActivityCalendar";
 import { MuscleSplit, parseSplitPeriod, SPLIT_PERIODS } from "@/components/MuscleSplit";
 import { Sparkline } from "@/components/ProgressChart";
 import { buttonClass, PageTitle, SectionTitle, Segmented } from "@/components/ui";
@@ -14,7 +15,7 @@ import { fmt, volume } from "@/lib/workouts/compare";
 import { muscleSplit } from "@/lib/workouts/muscles";
 import { exerciseProgress, practicedExercises, trendLabel } from "@/lib/workouts/progress";
 import { listWorkouts, recentMuscu } from "@/lib/workouts/queries";
-import { bestStreak, streakWeeks, weekIndex, weeklySeries } from "@/lib/workouts/stats";
+import { bestStreak, regularityTrend, streakWeeks, weekIndex, weeklySeries } from "@/lib/workouts/stats";
 import type { WorkoutSummary } from "@/lib/workouts/types";
 
 export const metadata: Metadata = { title: "Progrès" };
@@ -119,32 +120,73 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
 
 function Regularity({ rows, goal, now }: { rows: Row[]; goal: number; now: Date }) {
   const series = weeklySeries(rows, "tout", WEEKS, now);
+  const bars = toBars(rows, series, now, (v) => `${fmt(v)} séance${v > 1 ? "s" : ""}`).map((b) => ({
+    ...b,
+    // Muscu en bas, cardio au-dessus : on lit l'équilibre d'une semaine à l'autre.
+    blocks: b.sessions.map((x) => x.cat).sort((x, y) => (x === y ? 0 : x === "muscu" ? -1 : 1)),
+  }));
   const streak = streakWeeks(rows, goal, now);
-  // La semaine en cours n'est pas finie : elle ne compte pas dans la moyenne, ni les semaines d'avant l'app.
-  const past = series.slice(0, -1);
-  const known = past.slice(Math.max(0, past.findIndex((v) => v > 0)));
-  const average = known.length ? known.reduce((t, v) => t + v, 0) / known.length : series.at(-1)!;
-  const reached = known.filter((v) => v >= goal).length;
+  const best = bestStreak(rows, goal, now);
+  const { recent, before, tone, text } = regularityTrend(series, goal);
+  const month = rows.filter((w) => {
+    const i = weekIndex(w.performed_at, WEEKS, now);
+    return i >= WEEKS - 5 && i < WEEKS - 1;
+  });
+  const muscu = month.filter((w) => w.category === "muscu").length;
+  const cardio = month.length - muscu;
+  const toneClass = { good: "text-good", warn: "text-warn", flat: "text-ink" }[tone];
+
   return (
     <>
-      <p className="font-display text-[26px] font-extrabold leading-[1.12] tracking-[-0.015em] text-balance">
-        {streak > 0 ? `${streak} semaine${streak > 1 ? "s" : ""} d'affilée à ${goal} séances ou plus` : `Prochain cap : une semaine à ${goal} séances`}
-      </p>
-      <section aria-labelledby="weeks-title">
-        <SectionTitle id="weeks-title">Séances par semaine</SectionTitle>
-        <div className="mt-3">
-          <WeeklyBars title="Séances par semaine" bars={toBars(rows, series, now, (v) => `${fmt(v)} séance${v > 1 ? "s" : ""}`)} goal={goal} color="bg-muted" />
+      <section aria-label="Série en cours" className="flex items-center gap-4">
+        <span className={`font-display text-[84px] font-extrabold leading-[0.8] tracking-[-0.04em] tabular-nums ${streak > 0 ? "text-accent" : "text-faint"}`}>{streak}</span>
+        <div>
+          <p className="text-[19px] font-bold leading-tight">
+            semaine{streak > 1 ? "s" : ""} d&apos;affilée
+            <br />à {goal} séances ou plus
+          </p>
+          <p className="mt-1 text-[15px] text-muted">
+            {streak > 0 && streak >= best ? "C'est ta meilleure série." : best > 0 ? `Ton record : ${best} semaine${best > 1 ? "s" : ""}.` : "Une semaine complète et c'est parti."}
+          </p>
         </div>
-        <p className="mt-2 text-sm text-faint">Pointillés : ton objectif. Touche une barre pour voir les séances.</p>
       </section>
-      <Stats
-        items={[
-          [fmt(round1(average)), "séances par semaine en moyenne"],
-          [`${bestStreak(rows, goal, now)} sem.`, "ta plus longue série"],
-          [`${reached}/${known.length}`, "semaines à l'objectif"],
-          [String(rows.length), "séances sur un an"],
-        ]}
-      />
+
+      <section aria-labelledby="trend-title" className="rounded-card bg-surface p-4">
+        <h2 id="trend-title" className={`text-[19px] font-bold leading-tight ${toneClass}`}>
+          {text}
+        </h2>
+        <p className="mt-1 text-[15px] text-muted">
+          {recent} séance{recent > 1 ? "s" : ""} sur les 4 dernières semaines complètes, contre {before} sur les 4 d&apos;avant.
+        </p>
+      </section>
+
+      <section aria-labelledby="weeks-title">
+        <SectionTitle id="weeks-title" action={<Legend />}>
+          Tes 12 semaines
+        </SectionTitle>
+        <div className="mt-3">
+          <WeeklyBars title="Séances par semaine" bars={bars} goal={goal} />
+        </div>
+        <p className="mt-2 text-sm text-faint">Un bloc = une séance. En pâle, les semaines sous ton objectif de {goal} (pointillés). Touche une barre pour le détail.</p>
+      </section>
+
+      {month.length > 0 && (
+        <section aria-labelledby="mix-title">
+          <SectionTitle id="mix-title">Équilibre sur 4 semaines</SectionTitle>
+          <div className="mt-2 flex h-11 gap-1 text-[15px] font-bold text-on-accent">
+            {muscu > 0 && (
+              <span className="flex items-center rounded-[10px] bg-accent px-3 whitespace-nowrap" style={{ flexGrow: muscu }}>
+                {muscu} muscu
+              </span>
+            )}
+            {cardio > 0 && (
+              <span className="flex items-center justify-end rounded-[10px] bg-cardio px-3 whitespace-nowrap" style={{ flexGrow: cardio }}>
+                {cardio} cardio
+              </span>
+            )}
+          </div>
+        </section>
+      )}
     </>
   );
 }

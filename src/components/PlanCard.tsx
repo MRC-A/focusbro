@@ -22,20 +22,20 @@ export function planSummary(p: Plan) {
 export function PlanCard({ plan, today }: { plan: Plan; today: string }) {
   const late = plan.planned_for < today;
   return (
-    <section aria-label="Séance du jour" className="rounded-card bg-surface p-5">
+    <section aria-label="Séance du jour" className="rounded-card bg-surface p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className={`text-[15px] ${late ? "text-warn" : "text-faint"}`}>{late ? `Prévue ${planDayLabel(plan.planned_for, today)}, pas encore faite` : "Au programme"}</p>
-          <h2 className="font-display mt-0.5 text-[24px] font-extrabold leading-tight text-balance">{planTitle(plan)}</h2>
-          <p className="mt-1 text-muted">{planSummary(plan)}</p>
+          <h2 className="font-display mt-0.5 text-[21px] font-extrabold leading-tight text-balance">{planTitle(plan)}</h2>
+          <p className="mt-0.5 text-[15px] text-muted">{planSummary(plan)}</p>
         </div>
         <PlanMenu id={plan.id} title={planTitle(plan)} canPostpone />
       </div>
-      <Link href={planHref(plan)} className={`${buttonClass.primary} mt-4`}>
+      <Link href={planHref(plan)} className={`${buttonClass.primary} mt-3 h-[50px]`}>
         Commencer
       </Link>
       {plan.exercises.length > 0 && (
-        <details className="group mt-1 -mb-2">
+        <details className="group -mb-2.5">
           <summary className="press flex h-11 cursor-pointer list-none items-center justify-center gap-1.5 text-[15px] text-muted [&::-webkit-details-marker]:hidden">
             Voir le détail <Icon name="chevron" size={16} className="rotate-90 transition-transform group-open:-rotate-90" />
           </summary>

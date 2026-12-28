@@ -5,7 +5,7 @@ import { planDayLabel } from "@/lib/workouts/plans";
 import { addDays, parisToday } from "@/lib/paris";
 import { exerciseProgress, practicedExercises } from "@/lib/workouts/progress";
 import { muscleGroups, muscleSplit } from "@/lib/workouts/muscles";
-import { bestStreak, streakWeeks, weekIndex, weeklySeries } from "@/lib/workouts/stats";
+import { bestStreak, regularityTrend, streakWeeks, weekIndex, weeklySeries } from "@/lib/workouts/stats";
 
 describe("comparaison d'exercice", () => {
   it("progrès quand la charge monte", () => {
@@ -72,6 +72,12 @@ describe("stats", () => {
     ];
     expect(streakWeeks(list, 2, now)).toBe(2);
     expect(streakWeeks([...list, w(new Date(2026, 11, 16))], 2, now)).toBe(3);
+  });
+
+  it("lecture de la tendance, sans compter la semaine en cours", () => {
+    expect(regularityTrend([1, 2, 3, 5, 4, 4, 4, 4, 0], 4)).toMatchObject({ recent: 16, before: 11, tone: "good" });
+    expect(regularityTrend([4, 4, 4, 4, 2, 4, 1, 2, 3], 4)).toMatchObject({ recent: 9, before: 16, tone: "warn", text: "Tu ralentis, objectif tenu 1 semaine sur 4" });
+    expect(regularityTrend([2, 2, 2, 2, 0, 0, 0, 0, 1], 4)).toMatchObject({ tone: "warn", text: "À l'arrêt depuis 4 semaines" });
   });
 
   it("plus longue série, même interrompue depuis", () => {

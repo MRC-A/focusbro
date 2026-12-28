@@ -13,23 +13,25 @@ function background(kinds: DayKind[]) {
   return `linear-gradient(135deg, ${COLOR[kinds[0]]} 50%, ${COLOR[kinds[1]]} 50%)`;
 }
 
-/** Un mois en grand (jours numérotés, touchables) ou plusieurs en petit, le plus récent en dernier. */
-export function ActivityCalendar({ months }: { months: CalendarMonth[] }) {
+/** Un mois en grand (jours numérotés, touchables) ou plusieurs en petit, le plus récent en premier. `compact` : cases moins hautes. */
+export function ActivityCalendar({ months, compact = false }: { months: CalendarMonth[]; compact?: boolean }) {
   const single = months.length === 1;
   return (
     <div className="flex flex-col gap-4">
       <div className={single ? "" : "grid grid-cols-3 gap-x-4 gap-y-5"}>
-        {[...months].reverse().map((m) => (
+        {months.map((m) => (
           <div key={`${m.year}-${m.month}`}>
-            <p className="mb-2 flex items-baseline justify-between text-sm">
-              <span className="font-semibold first-letter:uppercase">{(single ? monthLong : monthShort).format(date(m)).replace(".", "")}</span>
-              <span className="text-faint tabular-nums">{single ? `${m.count} séance${m.count > 1 ? "s" : ""}` : m.count}</span>
-            </p>
+            {!compact && (
+              <p className="mb-2 flex items-baseline justify-between text-sm">
+                <span className="font-semibold first-letter:uppercase">{(single ? monthLong : monthShort).format(date(m)).replace(".", "")}</span>
+                <span className="text-faint tabular-nums">{single ? `${m.count} séance${m.count > 1 ? "s" : ""}` : m.count}</span>
+              </p>
+            )}
             <ol className={`grid grid-cols-7 ${single ? "gap-1.5" : "gap-[3px]"}`} aria-label={`${monthLong.format(date(m))} : ${m.count} séances`}>
               {m.cells.map((c, i) => {
                 if (!c) return <li key={i} aria-hidden="true" />;
                 const active = c.kinds.length > 0;
-                const cls = `flex aspect-square w-full items-center justify-center ${single ? "rounded-[10px] text-[15px]" : "rounded-[3px]"} ${
+                const cls = `flex w-full items-center justify-center ${compact ? "h-8 rounded-[8px] text-[13px]" : single ? "aspect-square rounded-[10px] text-[15px]" : "aspect-square rounded-[3px]"} ${
                   active ? "font-bold text-on-accent" : c.future ? "bg-raised/40 text-faint/60" : "bg-raised text-faint"
                 } ${c.today ? "outline-2 outline-offset-1 outline-ink" : ""}`;
                 const style = active ? { background: background(c.kinds) } : undefined;
