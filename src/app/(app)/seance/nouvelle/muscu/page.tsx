@@ -1,26 +1,31 @@
-import Link from "next/link";
-import { BackButton } from "@/components/BackButton";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient, getUserId } from "@/lib/supabase/server";
-import { lastSetsByExercise, recentMuscu } from "@/lib/workouts/queries";
-import { getPlan } from "@/lib/workouts/plans";
-import { normalizeExerciseName } from "@/lib/workouts/compare";
 import { parseEquipment, type LoadType } from "@/lib/workouts/loads";
-import { MuscuLogger } from "./MuscuLogger";
+import { normalizeExerciseName } from "@/lib/workouts/names";
+import { getPlan } from "@/lib/workouts/plans";
+import { getWorkout, lastSetsByExercise, recentMuscu } from "@/lib/workouts/queries";
+import { SessionPlayer } from "./SessionPlayer";
 
-export default async function NewMuscuPage({ searchParams }: { searchParams: Promise<{ depuis?: string; plan?: string }> }) {
-  const { depuis, plan: planId } = await searchParams;
+export const metadata: Metadata = { title: "Séance en cours" };
+
+const isId = (v?: string): v is string => Boolean(v && /^[0-9a-f-]{36}$/i.test(v));
+
+/** `?plan=` lance une séance prévue, `?depuis=` en refait une, `?vide=1` part de zéro ; sans rien, reprend celle en cours. */
+export default async function MuscuPage({ searchParams }: { searchParams: Promise<{ depuis?: string; plan?: string; vide?: string }> }) {
+  const { depuis, plan: planId, vide } = await searchParams;
   const supabase = await createClient();
   const userId = await getUserId(supabase);
   if (!userId) redirect("/login");
-  const [recent, plan, { data: profile }] = await Promise.all([
-    recentMuscu(supabase, { userId, limit: 80 }),
-    planId && /^[0-9a-f-]{36}$/i.test(planId) ? getPlan(supabase, planId) : null,
+  const [recent, plan, from, { data: profile }] = await Promise.all([
+    recentMuscu(supabase, { userId, limit: 120 }),
+    isId(planId) ? getPlan(supabase, planId) : null,
+    isId(depuis) ? getWorkout(supabase, depuis) : null,
     supabase.from("profiles").select("equipment").eq("id", userId).maybeSingle(),
   ]);
   const planned = plan && plan.category === "muscu" && !plan.done_workout_id ? plan : null;
+  if (planId && !planned) redirect("/");
 
-  const lastSets = Object.fromEntries(lastSetsByExercise(recent));
   // Dernier type de charge utilisé pour chaque exercice.
   const loadTypes: Record<string, LoadType> = {};
   for (const w of recent)
@@ -28,61 +33,22 @@ export default async function NewMuscuPage({ searchParams }: { searchParams: Pro
       const key = normalizeExerciseName(e.name);
       if (e.load_type && !(key in loadTypes)) loadTypes[key] = e.load_type;
     }
-  const knownExercises = [...new Map(recent.flatMap((w) => w.exercises.map((e) => [e.name.toLowerCase(), e.name]))).values()];
-
-  // Modèles : la dernière séance de chaque nom.
-  const templates = [...new Map(recent.filter((w) => w.title).map((w) => [w.title.toLowerCase(), w])).values()]
-    .slice(0, 6);
+  const knownExercises = [...new Map(recent.flatMap((w) => w.exercises).map((e) => [normalizeExerciseName(e.name), e.name]).reverse() as [string, string][]).values()].reverse();
   const source = planned
-    ? { id: planned.id, title: planned.title, exercises: planned.exercises }
-    : depuis
-      ? recent.find((w) => w.id === depuis)
+    ? { title: planned.title, notes: planned.notes, exercises: planned.exercises }
+    : from && from.category === "muscu"
+      ? { title: from.title, exercises: from.exercises.map(({ name, sets, load_type }) => ({ name, sets, load_type })) }
       : undefined;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <BackButton href="/seance/nouvelle" />
-        <div>
-          <h1 className="font-display text-[22px] font-bold">{source ? source.title || "Muscu" : "Séance muscu"}</h1>
-          {source && (
-            <p className="text-xs text-faint">
-              {planned ? "Séance préparée : ajuste ce que tu fais vraiment" : "Reprise de ta dernière séance, avec ses charges"}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {!source && templates.length > 0 && (
-        <nav aria-label="Reprendre une séance" className="flex flex-col gap-2">
-          <p className="text-sm text-muted">Reprendre une séance</p>
-          <div className="flex flex-wrap gap-2">
-            {templates.map((t) => (
-              <Link
-                key={t.id}
-                href={`/seance/nouvelle/muscu?depuis=${t.id}`}
-                className="flex h-11 items-center rounded-full border border-line bg-surface px-4 text-sm"
-              >
-                {t.title}
-              </Link>
-            ))}
-          </div>
-        </nav>
-      )}
-
-      {planned?.notes && (
-        <p className="whitespace-pre-line rounded-2xl border border-line bg-surface p-3 text-sm text-muted">{planned.notes}</p>
-      )}
-
-      <MuscuLogger
-        key={source?.id ?? "vierge"}
-        template={source ? { title: source.title, exercises: source.exercises } : undefined}
-        planId={planned?.id}
-        lastSets={lastSets}
-        knownExercises={knownExercises}
-        loadTypes={loadTypes}
-        equipment={parseEquipment(profile?.equipment)}
-      />
-    </div>
+    <SessionPlayer
+      template={source}
+      planId={planned?.id}
+      blank={vide === "1"}
+      lastSets={Object.fromEntries(lastSetsByExercise(recent))}
+      knownExercises={knownExercises}
+      loadTypes={loadTypes}
+      equipment={parseEquipment(profile?.equipment)}
+    />
   );
 }

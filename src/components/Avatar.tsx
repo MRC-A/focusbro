@@ -1,4 +1,4 @@
-const AVATAR_COLORS = ["#ff3b3b", "#4da3ff", "#3ddc84", "#ff9f43", "#b48cff", "#ff6fb5"];
+const AVATAR_COLORS = ["#ff4438", "#58a9ff", "#56d68f", "#ff9f43", "#b48cff", "#ff6fb5"];
 
 export type AvatarPerson = { user_id: string; username: string | null; display_name: string; is_me?: boolean };
 
@@ -14,7 +14,7 @@ export function Avatar({ person, size = 40, color: forced }: { person: AvatarPer
     <span
       aria-hidden="true"
       className="flex shrink-0 items-center justify-center rounded-full font-display font-bold uppercase"
-      style={{ width: size, height: size, fontSize: size * 0.42, background: `${color}26`, color, boxShadow: person.is_me ? `0 0 0 2px ${color}` : undefined }}
+      style={{ width: size, height: size, fontSize: size * 0.42, background: `${color}2b`, color, boxShadow: person.is_me ? `0 0 0 2px ${color}` : undefined }}
     >
       {label.slice(0, 1)}
     </span>

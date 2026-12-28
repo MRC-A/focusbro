@@ -1,3 +1,4 @@
+import { buttonClass } from "@/components/ui";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -31,11 +32,11 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-5">
       <div>
         <p className="text-sm text-faint">FocusBro</p>
-        <h1 className="font-display text-[26px] font-bold leading-tight">
+        <h1 className="font-display text-[28px] font-extrabold leading-tight">
           Autoriser {clientName} à accéder à tes séances ?
         </h1>
       </div>
-      <div className="flex flex-col gap-2 rounded-[20px] border border-line bg-surface p-[18px] text-sm text-muted">
+      <div className="flex flex-col gap-2 rounded-card bg-surface p-4 text-[15px] text-muted">
         <p className="text-ink">Il pourra :</p>
         <ul className="list-disc pl-5">
           <li>lire tes séances, ton historique et tes progrès ;</li>
@@ -44,17 +45,17 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
             <li key={s}>{SCOPE_LABELS[s].toLowerCase()}.</li>
           ))}
         </ul>
-        <p className="pt-1 text-xs text-faint">
+        <p className="pt-1 text-sm text-faint">
           Connecté en tant que {auth.user.email}
           {details.redirect_uri ? ` · retour vers ${new URL(details.redirect_uri).host}` : ""}
         </p>
       </div>
       <form action="/oauth/decision" method="post" className="flex flex-col gap-2">
         <input type="hidden" name="authorization_id" value={authorizationId} />
-        <button name="decision" value="approve" className="h-12 rounded-xl bg-accent font-semibold text-bg">
+        <button name="decision" value="approve" className={buttonClass.primary}>
           Autoriser
         </button>
-        <button name="decision" value="deny" className="h-12 rounded-xl border border-line text-muted">
+        <button name="decision" value="deny" className={`${buttonClass.secondary} h-14`}>
           Refuser
         </button>
       </form>
@@ -65,7 +66,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
 function Message({ title, text }: { title: string; text: string }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-3 px-5">
-      <h1 className="font-display text-2xl font-bold">{title}</h1>
+      <h1 className="font-display text-[28px] font-extrabold">{title}</h1>
       <p className="text-muted">{text}</p>
     </main>
   );

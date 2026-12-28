@@ -1,11 +1,11 @@
-import { addDays, parisToday } from "@/lib/workouts/plans";
+import { addDays, mondayOf, parisMidnight, parisToday } from "@/lib/paris";
 
 export const BOARD_METRICS = [
-  { id: "regularite", label: "Régularité", help: "Nombre de jours où chacun s'est entraîné, peu importe combien de séances." },
-  { id: "seances", label: "Séances", help: "Nombre de séances, muscu et cardio." },
-  { id: "temps", label: "Temps", help: "Durée totale d'entraînement." },
-  { id: "km", label: "Km", help: "Distance totale des séances cardio." },
-  { id: "tonnage", label: "Tonnage", help: "Poids total soulevé en muscu : charge × répétitions." },
+  { id: "regularite", label: "Régularité" },
+  { id: "seances", label: "Séances" },
+  { id: "temps", label: "Temps" },
+  { id: "km", label: "Km" },
+  { id: "tonnage", label: "Tonnage" },
 ] as const;
 export type BoardMetric = (typeof BOARD_METRICS)[number]["id"];
 
@@ -16,24 +16,14 @@ export const BOARD_PERIODS = [
 ] as const;
 export type BoardPeriod = (typeof BOARD_PERIODS)[number]["id"];
 
-export const parseMetric = (v?: string): BoardMetric => BOARD_METRICS.find((m) => m.id === v)?.id ?? "regularite";
 export const parsePeriod = (v?: string): BoardPeriod => BOARD_PERIODS.find((p) => p.id === v)?.id ?? "semaine";
-
-/** Minuit (heure de Paris) du jour AAAA-MM-JJ. */
-export function parisMidnight(ymd: string): Date {
-  const noonUtc = new Date(`${ymd}T12:00:00Z`);
-  const parisNoon = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(noonUtc);
-  const offsetH = Number(parisNoon) - 12; // +1 en hiver, +2 en été
-  return new Date(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)), -offsetH));
-}
 
 /** Début de la période (lundi, 1er du mois ou 1er janvier), heure de Paris. */
 export function periodStart(period: BoardPeriod, now: Date = new Date()): Date {
   const today = parisToday(now);
   if (period === "mois") return parisMidnight(`${today.slice(0, 7)}-01`);
   if (period === "annee") return parisMidnight(`${today.slice(0, 4)}-01-01`);
-  const weekday = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7; // lundi = 0
-  return parisMidnight(addDays(today, -weekday));
+  return parisMidnight(mondayOf(now));
 }
 
 type Row = { active_days: number; sessions: number; minutes: number; km: number; tonnage_kg: number; display_name: string; username: string | null };
@@ -101,9 +91,7 @@ export const GRID_WEEKS = 4;
 
 /** Premier jour (lundi, AAAA-MM-JJ) de la grille : 3 semaines avant le lundi courant. */
 export function gridStart(now: Date = new Date(), weeks = GRID_WEEKS): string {
-  const today = parisToday(now);
-  const weekday = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7;
-  return addDays(today, -weekday - 7 * (weeks - 1));
+  return addDays(mondayOf(now), -7 * (weeks - 1));
 }
 
 /** Pour chaque joueur, une case par jour depuis `start` : muscu, cardio, les deux ou repos. */

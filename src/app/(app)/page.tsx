@@ -1,179 +1,171 @@
-import { redirect } from "next/navigation";
-import { createClient, getUserId } from "@/lib/supabase/server";
 import Link from "next/link";
-import { WorkoutList } from "@/components/WorkoutList";
-import { startOfWeek, weekGrid } from "@/lib/workouts/week";
-import { formatDay } from "@/lib/format";
-import { streakWeeks } from "@/lib/workouts/stats";
-import { FeedList } from "@/components/FeedList";
+import { redirect } from "next/navigation";
 import { ActivityCalendar } from "@/components/ActivityCalendar";
-import { activityCalendar, parsePeriod } from "@/lib/workouts/calendar";
-import { globalFeed, publicProfiles } from "@/lib/community/queries";
-import { PlannedList } from "@/components/PlannedList";
-import { parisToday, upcomingPlans } from "@/lib/workouts/plans";
+import { Avatar } from "@/components/Avatar";
+import { Barbell } from "@/components/Barbell";
+import { LiveOr } from "@/components/LiveSession";
+import { PlanCard, PlanRows } from "@/components/PlanCard";
+import { SectionTitle } from "@/components/ui";
+import { WorkoutList } from "@/components/WorkoutList";
+import { formatDay } from "@/lib/format";
+import { addDays, mondayOf, parisDay, parisToday } from "@/lib/paris";
+import { createClient, getUserId } from "@/lib/supabase/server";
+import { activityCalendar } from "@/lib/workouts/calendar";
+import { upcomingPlans } from "@/lib/workouts/plans";
+import { listWorkouts } from "@/lib/workouts/queries";
+import { streakWeeks } from "@/lib/workouts/stats";
+import { suggestToday, weekHeadline, type Suggestion } from "@/lib/workouts/suggest";
+import { weekGrid } from "@/lib/workouts/week";
 
-const DAY_LETTERS = ["L", "M", "M", "J", "V", "S", "D"];
+const monthName = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "Europe/Paris" });
+const DAYS = ["L", "M", "M", "J", "V", "S", "D"];
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ periode?: string }> }) {
-  const period = parsePeriod((await searchParams).periode);
+export default async function TodayPage() {
   const supabase = await createClient();
   const userId = await getUserId(supabase);
   if (!userId) redirect("/login");
 
-  // 12 mois pleins pour le calendrier (et assez de semaines pour la série).
-  const since = new Date(new Date().getTime() - 380 * 86_400_000).toISOString();
-  const [{ data: profile }, { data: workouts }, feed, plans] = await Promise.all([
-    supabase.from("profiles").select("display_name, username, weekly_goal").eq("id", userId).single(),
-    supabase
-      .from("workouts")
-      .select("id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe")
-      .eq("user_id", userId)
-      .gte("performed_at", since)
-      .order("performed_at", { ascending: false })
-      .limit(800),
-    globalFeed(supabase, { userId, people: publicProfiles(supabase), days: 7, limit: 3 }),
-    upcomingPlans(supabase, { userId, limit: 3 }),
+  const now = new Date();
+  const [{ data: profile }, workouts, plans] = await Promise.all([
+    supabase.from("profiles").select("display_name, username, weekly_goal").eq("id", userId).maybeSingle(),
+    listWorkouts(supabase, { userId, since: new Date(now.getTime() - 380 * 86_400_000), limit: 800 }),
+    upcomingPlans(supabase, { userId, limit: 6 }),
   ]);
 
-  const list = (workouts ?? []).map((w) => ({ ...w, distance_km: w.distance_km === null ? null : Number(w.distance_km) }));
-  const streak = streakWeeks(list, profile?.weekly_goal ?? 4);
-  const now = new Date().getTime();
-  const daysSince = (cat: "muscu" | "cardio") => {
-    const last = list.find((w) => w.category === cat);
-    return last ? Math.floor((now - new Date(last.performed_at).getTime()) / 86_400_000) : null;
-  };
-  const nudges = (
-    [
-      ["muscu", daysSince("muscu")],
-      ["cardio", daysSince("cardio")],
-    ] as const
-  )
-    .filter(([, d]) => d !== null && d >= 5)
-    .map(([cat, d]) => `Pas de ${cat} depuis ${d} jours.`);
   const goal = profile?.weekly_goal ?? 4;
-  const grid = weekGrid(list);
-  const weekStart = startOfWeek(new Date()).getTime();
-  const thisWeek = list.filter((w) => new Date(w.performed_at).getTime() >= weekStart).length;
-  const ratio = Math.min(thisWeek / goal, 1);
-  const circumference = 2 * Math.PI * 38;
+  const today = parisToday(now);
+  const monday = mondayOf(now);
+  const week = workouts.filter((w) => parisDay(w.performed_at) >= monday).reverse();
+  const streak = streakWeeks(workouts, goal, now);
+  const grid = weekGrid(workouts);
+  const todayIndex = Math.round((Date.parse(today) - Date.parse(monday)) / 86_400_000);
+  const name = profile?.username || profile?.display_name || "toi";
+  const main = plans.find((p) => p.planned_for <= today);
+  const others = plans.filter((p) => p !== main).slice(0, 3);
+
+  // Le mois en cours, comparé au mois dernier arrêté au même jour (sinon le mois entamé a toujours l'air en retard).
+  const [month] = activityCalendar(workouts, 1, now);
+  const inMonth = (prefix: string) => workouts.filter((w) => parisDay(w.performed_at).startsWith(prefix));
+  const muscuCount = inMonth(today.slice(0, 7)).filter((w) => w.category === "muscu").length;
+  const lastMonth = addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
+  const previous = inMonth(lastMonth).filter((w) => parisDay(w.performed_at).slice(8) <= today.slice(8)).length;
+  const gap = month.count - previous;
 
   return (
-    <div className="flex flex-col gap-4">
-      <header>
-        <p className="text-sm text-faint">{formatDay(new Date())}</p>
-        <h1 className="font-display text-[26px] font-bold tracking-tight">
-          Salut {profile?.username || profile?.display_name || "toi"}
-        </h1>
+    <div className="flex flex-col gap-6">
+      <header className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[17px] font-bold leading-tight">Salut {name}</h1>
+          <p className="text-[15px] text-faint">{formatDay(now)}</p>
+        </div>
+        <Link href="/profil" aria-label="Profil et réglages" className="press rounded-full p-1">
+          <Avatar person={{ user_id: userId, username: profile?.username ?? null, display_name: profile?.display_name ?? "" }} size={42} />
+        </Link>
       </header>
 
-      <section aria-labelledby="week-title" className="flex items-center gap-5 rounded-[20px] border border-line bg-surface p-[18px]">
-        <h2 id="week-title" className="sr-only">
-          Ta semaine
+      <section aria-labelledby="week-title">
+        <h2 id="week-title" className="font-display text-[31px] font-extrabold leading-[1.06] tracking-[-0.02em] text-balance">
+          {weekHeadline(week.length, goal)}
         </h2>
-        <svg width="92" height="92" viewBox="0 0 92 92" role="img" aria-label={`${thisWeek} séances sur ${goal} cette semaine`}>
-          <circle cx="46" cy="46" r="38" fill="none" stroke="var(--color-line)" strokeWidth="10" />
-          <circle
-            cx="46"
-            cy="46"
-            r="38"
-            fill="none"
-            stroke="var(--color-accent)"
-            strokeWidth="10"
-            strokeLinecap="round"
-            strokeDasharray={`${ratio * circumference} ${circumference}`}
-            transform="rotate(-90 46 46)"
-          />
-          <text x="46" y="44" textAnchor="middle" fill="var(--color-ink)" fontSize="24" fontWeight="700" className="font-display">
-            {thisWeek}/{goal}
-          </text>
-          <text x="46" y="61" textAnchor="middle" fill="var(--color-faint)" fontSize="11">
-            séances
-          </text>
-        </svg>
-        <div className="flex flex-1 flex-col gap-2">
-          {streak > 0 && (
-            <p className="flex items-baseline gap-1.5">
-              <span className="font-display text-[28px] font-bold text-accent">{streak}</span>
-              <span className="text-sm text-muted">semaine{streak > 1 ? "s" : ""} d&apos;affilée à l&apos;objectif</span>
-            </p>
-          )}
-          <p className="text-sm text-muted">
-            {thisWeek >= goal
-              ? "Objectif de la semaine atteint."
-              : `Encore ${goal - thisWeek} séance${goal - thisWeek > 1 ? "s" : ""} d'ici dimanche.`}
-          </p>
-          <ol className="flex gap-[5px]" aria-label="Jours de la semaine">
+        <div className="mt-5">
+          <Barbell sessions={week.map((w) => w.category)} goal={goal} />
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-4">
+          <ol className="flex gap-1" aria-label="Jours de la semaine">
             {grid.map((cats, i) => (
-              <li key={i} className="flex flex-1 flex-col items-center gap-1">
-                <span
-                  className={`h-1.5 w-full rounded-full ${
-                    cats.includes("muscu") ? "bg-accent" : cats.includes("cardio") ? "bg-cardio" : "bg-line"
-                  }`}
-                />
-                <span className="text-[10px] text-faint">{DAY_LETTERS[i]}</span>
+              <li
+                key={i}
+                aria-current={i === todayIndex ? "date" : undefined}
+                className={`flex h-8 w-7 flex-col items-center justify-between text-[13px] ${i === todayIndex ? "font-bold text-ink" : "text-faint"}`}
+              >
+                {DAYS[i]}
+                <span className="flex h-1.5 gap-0.5">
+                  {cats.length ? (
+                    [...new Set(cats)].map((c) => <i key={c} className={`h-1.5 w-1.5 rounded-full ${c === "muscu" ? "bg-accent" : "bg-cardio"}`} />)
+                  ) : (
+                    <i className={`h-1.5 w-1.5 rounded-full ${i === todayIndex ? "bg-ink" : "bg-raised"}`} />
+                  )}
+                </span>
+                <span className="sr-only">{cats.join(" et ") || "rien"}</span>
               </li>
             ))}
           </ol>
-        </div>
-      </section>
-
-      {plans.length > 0 && (
-        <section aria-labelledby="planned-title" className="flex flex-col gap-2">
-          <h2 id="planned-title" className="text-[15px] font-semibold">
-            {plans.length > 1 ? "Séances prévues" : "Séance prévue"}
-          </h2>
-          <PlannedList plans={plans} today={parisToday()} />
-        </section>
-      )}
-
-      <Link href="/seance/nouvelle" className="flex h-[52px] items-center justify-center rounded-[14px] bg-accent text-base font-bold text-bg">
-        Ajouter une séance
-      </Link>
-
-      <ActivityCalendar months={activityCalendar(list, period)} period={period} />
-
-      {nudges.length > 0 && (
-        <section aria-label="Rappel" className="flex flex-col gap-1 rounded-[20px] border border-line bg-surface p-[18px] text-sm">
-          <p className="text-xs text-faint">Rappel</p>
-          {nudges.map((n) => (
-            <p key={n}>{n}</p>
-          ))}
-        </section>
-      )}
-
-      {feed.length > 0 && (
-        <section aria-labelledby="others-title" className="flex flex-col gap-2">
-          <div className="mt-2 flex items-center justify-between">
-            <h2 id="others-title" className="text-[15px] font-semibold">
-              Chez les autres
-            </h2>
-            <Link href="/classement" className="flex h-11 items-center text-sm text-accent">
-              Classement
-            </Link>
-          </div>
-          <FeedList items={feed} />
-        </section>
-      )}
-
-      <section aria-labelledby="recent-title" className="flex flex-col gap-2">
-        <div className="mt-2 flex items-center justify-between">
-          <h2 id="recent-title" className="text-[15px] font-semibold">
-            Dernières séances
-          </h2>
-          {list.length > 0 && (
-            <Link href="/historique" className="flex h-11 items-center text-sm text-accent">
-              Tout voir
-            </Link>
+          {streak > 0 && (
+            <p className="text-right text-[15px] leading-tight text-muted">
+              <b className="text-ink">
+                {streak} semaine{streak > 1 ? "s" : ""}
+              </b>{" "}
+              d&apos;affilée
+            </p>
           )}
         </div>
-        {list.length === 0 ? (
-          <p className="rounded-[20px] border border-line bg-surface p-[18px] text-sm text-muted">
-            Aucune séance pour l&apos;instant. Ajoute ta première avec le bouton +, ou demande à Claude de l&apos;envoyer.
-          </p>
-        ) : (
-          <WorkoutList workouts={list.slice(0, 5)} />
-        )}
       </section>
+
+      <LiveOr>{main ? <PlanCard plan={main} today={today} /> : <SuggestionCard s={suggestToday(workouts, now)} />}</LiveOr>
+
+      {others.length > 0 && (
+        <section aria-labelledby="next-title">
+          <SectionTitle id="next-title">À venir</SectionTitle>
+          <PlanRows plans={others} today={today} />
+        </section>
+      )}
+
+      {workouts.length > 0 && (
+        <section aria-labelledby="month-title">
+          <SectionTitle id="month-title" action={<JournalLink />}>
+            <span className="inline-block first-letter:uppercase">{monthName.format(now)}</span>
+          </SectionTitle>
+          <p className="mb-3 text-[15px] text-muted">
+            <b className="text-ink">
+              {month.count} séance{month.count > 1 ? "s" : ""}
+            </b>
+            {muscuCount > 0 && `, ${muscuCount} muscu`}
+            {month.count - muscuCount > 0 && `, ${month.count - muscuCount} cardio`}
+            {previous > 0 && (
+              <>
+                <br />
+                <span className={gap > 0 ? "text-good" : gap < 0 ? "text-warn" : ""}>
+                  {gap === 0 ? "Autant que" : `${Math.abs(gap)} de ${gap > 0 ? "plus" : "moins"} que`} le mois dernier à la même date
+                </span>
+              </>
+            )}
+          </p>
+          <ActivityCalendar months={[month]} compact />
+        </section>
+      )}
+
+      {workouts.length > 0 && (
+        <section aria-labelledby="last-title">
+          <SectionTitle id="last-title">Dernières séances</SectionTitle>
+          <WorkoutList workouts={workouts.slice(0, 3)} />
+        </section>
+      )}
     </div>
+  );
+}
+
+function JournalLink() {
+  return (
+    <Link href="/historique" className="press -mr-2 flex h-11 items-center px-2 text-[15px] text-muted">
+      Tout voir
+    </Link>
+  );
+}
+
+/** Rien de prévu : l'app propose quoi faire et dit pourquoi, sans prendre toute la place. */
+function SuggestionCard({ s }: { s: Suggestion }) {
+  const href = s.kind === "muscu" ? `/seance/nouvelle/muscu?${s.fromId ? `depuis=${s.fromId}` : "vide=1"}` : s.kind === "cardio" ? `/seance/nouvelle/cardio?type=${s.type}` : null;
+  return (
+    <section aria-label="Suggestion du jour" className="flex items-center gap-3 rounded-card bg-surface p-4">
+      <div className="min-w-0 flex-1">
+        <h2 className="text-[17px] font-bold leading-tight">{s.kind === "repos" ? "Repos aujourd'hui" : s.title}</h2>
+        <p className="mt-1 text-sm leading-snug text-muted">{s.reason}</p>
+      </div>
+      {href && (
+        <Link href={href} className="press flex h-12 shrink-0 items-center rounded-control bg-accent px-4 text-[15px] font-bold text-on-accent">
+          {s.kind === "cardio" ? "Noter" : "Commencer"}
+        </Link>
+      )}
+    </section>
   );
 }

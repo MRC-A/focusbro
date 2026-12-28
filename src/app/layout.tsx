@@ -2,13 +2,13 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "FocusBro",
+  title: { default: "FocusBro", template: "%s · FocusBro" },
   description: "Suivi muscu et cardio, et classement de régularité entre potes.",
   appleWebApp: { capable: true, title: "FocusBro", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0b",
+  themeColor: "#131110",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

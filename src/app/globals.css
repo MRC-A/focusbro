@@ -1,28 +1,66 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/archivo/wdth.css";
 
+/*
+ * Direction artistique « fonte » : gris chauds de disques en fonte, rouge FocusBro pour la muscu
+ * et l'action, bleu pour le cardio. Une seule famille, Archivo : large et grasse pour les chiffres
+ * et les titres (comme le poids moulé sur un disque), normale pour le texte.
+ */
 @theme {
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-display: "Space Grotesk Variable", system-ui, sans-serif;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --font-display: "Archivo Variable", system-ui, sans-serif;
+  --font-display--font-variation-settings: "wdth" 116;
 
-  --color-bg: #0a0a0b;
-  --color-surface: #141416;
-  --color-line: #232326;
-  --color-ink: #f2f2f2;
-  --color-muted: #b5b5bb;
-  --color-faint: #8a8a90;
-  --color-accent: #ff3b3b;
-  --color-accent-soft: #ff8a8a;
-  --color-cardio: #4da3ff;
-  --color-warn: #ff9f43;
-  --color-accent-dim: #2a1111;
+  --color-bg: #131110;
+  --color-surface: #1e1b19;
+  --color-raised: #2b2724;
+  --color-line: #3a3530;
+  --color-ink: #f7f2ec;
+  --color-muted: #c0b7ae;
+  --color-faint: #988e85;
+  --color-accent: #ff4438;
+  --color-on-accent: #1c0503;
+  --color-accent-dim: #3a1713;
+  --color-cardio: #58a9ff;
+  --color-cardio-dim: #14283c;
+  --color-warn: #ffb340;
   /* Progrès : vert, pour ne pas le confondre avec le rouge de la marque. */
-  --color-good: #3ddc84;
+  --color-good: #56d68f;
+
+  --radius-card: 22px;
+  --radius-control: 14px;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-load: load 520ms var(--ease-out-soft) both;
+  --animate-rise: rise 280ms var(--ease-out-soft) both;
+}
+
+@keyframes load {
+  from {
+    transform: translateX(var(--from, 24px));
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+}
+@keyframes sheet {
+  from {
+    transform: translateY(100%);
+  }
 }
 
 html {
   color-scheme: dark;
+  background: var(--color-bg);
+}
+
+/* Une feuille ouverte bloque le défilement de la page derrière. */
+html:has(dialog[open]) {
+  overflow: hidden;
 }
 
 body {
@@ -30,6 +68,57 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+a,
+button,
+summary,
+label {
+  touch-action: manipulation;
+}
+
+/* Dans la couche de base : un champ peut dessiner son propre focus. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+/* Retour visuel immédiat au toucher. */
+@utility press {
+  transition: transform 120ms ease-out, background-color 120ms ease-out, opacity 120ms ease-out;
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+dialog.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 28rem;
+  max-height: 86dvh;
+  border-radius: 26px 26px 0 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  overscroll-behavior: contain;
+}
+dialog.sheet[open] {
+  animation: sheet 280ms var(--ease-out-soft);
+}
+dialog.sheet::backdrop {
+  background: rgb(8 6 5 / 0.66);
 }
 
 /* Safari iOS : les champs date/heure ont une largeur minimale qui déborde de leur encart. */
@@ -41,9 +130,19 @@ input[type="time"] {
   min-width: 0;
   max-width: 100%;
   display: block;
-  line-height: 2.875rem; /* centre le texte dans un champ h-12 */
+  line-height: 3rem; /* centre le texte dans un champ h-12 */
 }
 input::-webkit-date-and-time-value {
   text-align: left;
   margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -56,3 +56,9 @@ export const workoutInputSchema = z.discriminatedUnion("category", [
 ]);
 
 export type WorkoutInput = z.infer<typeof workoutInputSchema>;
+
+/** Types de cardio, les plus pratiqués d'abord, « Autre » toujours à la fin. */
+export function frequentCardio(workouts: { cardio_type: CardioType | null }[]): CardioType[] {
+  const count = (t: CardioType) => (t === "autre" ? -1 : workouts.filter((w) => w.cardio_type === t).length);
+  return [...CARDIO_TYPES].sort((a, b) => count(b) - count(a));
+}

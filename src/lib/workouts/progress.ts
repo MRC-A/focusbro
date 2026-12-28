@@ -1,4 +1,4 @@
-import { normalizeExerciseName } from "./compare";
+import { isWarmup, normalizeExerciseName } from "./names";
 import type { LoadType } from "./loads";
 import type { ExerciseRow } from "./types";
 
@@ -23,6 +23,7 @@ export function practicedExercises(sessions: Session[]): { key: string; name: st
   const m = new Map<string, { key: string; name: string; count: number }>();
   for (const w of sessions)
     for (const e of w.exercises) {
+      if (isWarmup(e.name)) continue;
       const key = normalizeExerciseName(e.name);
       const cur = m.get(key);
       if (cur) cur.count++;
@@ -71,3 +72,14 @@ export const METRIC_LABELS: Record<ProgressMetric, string> = {
   reps: "Meilleure série (répétitions)",
   sec: "Meilleur temps (secondes)",
 };
+
+const UNITS: Record<ProgressMetric, string> = { kg: " kg", reps: " reps", sec: " s" };
+export const unitOf = (m: ProgressMetric) => UNITS[m];
+
+/** Écart entre la première et la dernière séance, prêt à afficher (« +4 kg »). */
+export function trendLabel(p: ExerciseProgress): { delta: number; label: string } {
+  if (p.points.length < 2) return { delta: 0, label: "" };
+  const delta = Math.round((p.points.at(-1)!.value - p.points[0].value) * 100) / 100;
+  if (delta === 0) return { delta, label: "=" };
+  return { delta, label: `${delta > 0 ? "+" : "−"}${num(Math.abs(delta))}${p.metric === "reps" && Math.abs(delta) === 1 ? " rep" : UNITS[p.metric]}` };
+}

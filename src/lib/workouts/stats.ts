@@ -4,10 +4,12 @@ type W = { performed_at: string; category: "muscu" | "cardio"; duration_min: num
 
 export type Period = "tout" | "muscu" | "cardio";
 
+const WEEK = 7 * 86_400_000;
+
 /** Index de la semaine (0 = la plus ancienne, weeks-1 = semaine en cours), ou -1 si hors fenêtre. */
 export function weekIndex(performedAt: string, weeks = 12, now = new Date()): number {
-  const start = startOfWeek(now).getTime() - (weeks - 1) * 7 * 86_400_000;
-  const idx = Math.floor((startOfWeek(new Date(performedAt)).getTime() - start) / (7 * 86_400_000));
+  // Arrondi : deux lundis séparés par un changement d'heure ne sont pas à un multiple exact de 7 jours.
+  const idx = weeks - 1 + Math.round((startOfWeek(new Date(performedAt)).getTime() - startOfWeek(now).getTime()) / WEEK);
   return idx >= 0 && idx < weeks ? idx : -1;
 }
 
@@ -39,22 +41,32 @@ export function streakWeeks(workouts: W[], goal: number, now = new Date()): numb
   return streak;
 }
 
-/** Jours actifs d'un mois : clé AAAA-MM-JJ (heure de Paris) → catégories. */
-export function monthCalendar(workouts: W[], year: number, month: number) {
-  const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" });
-  const days = new Map<string, Set<"muscu" | "cardio">>();
-  for (const w of workouts) {
-    const key = fmt.format(new Date(w.performed_at));
-    if (!days.has(key)) days.set(key, new Set());
-    days.get(key)!.add(w.category);
+/** Plus longue suite de semaines à l'objectif sur un an. */
+export function bestStreak(workouts: W[], goal: number, now = new Date()): number {
+  let best = 0;
+  let run = 0;
+  for (const v of weeklySeries(workouts, "tout", 52, now)) {
+    run = v >= goal ? run + 1 : 0;
+    best = Math.max(best, run);
   }
-  const first = new Date(Date.UTC(year, month, 1));
-  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const offset = (first.getUTCDay() + 6) % 7;
-  const cells: ({ day: number; cats: ("muscu" | "cardio")[] } | null)[] = Array.from({ length: offset }, () => null);
-  for (let d = 1; d <= daysInMonth; d++) {
-    const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    cells.push({ day: d, cats: [...(days.get(key) ?? [])] });
-  }
-  return cells;
+  return best;
+}
+
+/**
+ * Lecture franche des 8 dernières semaines complètes (la semaine en cours, pas finie, est ignorée) :
+ * 4 semaines contre les 4 d'avant, et l'objectif.
+ */
+export function regularityTrend(series: number[], goal: number): { recent: number; before: number; tone: "good" | "flat" | "warn"; text: string } {
+  const full = series.slice(0, -1);
+  const sum = (l: number[]) => l.reduce((t, v) => t + v, 0);
+  const last = full.slice(-4);
+  const recent = sum(last);
+  const before = sum(full.slice(-8, -4));
+  const reached = last.filter((v) => v >= goal).length;
+  const base = { recent, before };
+  if (recent === 0) return { ...base, tone: "warn", text: before > 0 ? "À l'arrêt depuis 4 semaines" : "Rien ces 4 dernières semaines" };
+  if (reached === last.length) return { ...base, tone: "good", text: recent > before ? "Tu accélères, objectif tenu chaque semaine" : "Objectif tenu chaque semaine" };
+  if (recent < before) return { ...base, tone: "warn", text: `Tu ralentis, objectif tenu ${reached} semaine${reached > 1 ? "s" : ""} sur 4` };
+  if (recent > before) return { ...base, tone: "good", text: `En hausse, objectif tenu ${reached} semaine${reached > 1 ? "s" : ""} sur 4` };
+  return { ...base, tone: "flat", text: `Stable, objectif tenu ${reached} semaine${reached > 1 ? "s" : ""} sur 4` };
 }

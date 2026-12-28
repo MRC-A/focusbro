@@ -1,3 +1,4 @@
+import { isWarmup } from "./names";
 import type { ExerciseRow } from "./types";
 
 export const MUSCLE_GROUPS = ["Pecs", "Dos", "Épaules", "Biceps", "Triceps", "Abdos", "Jambes"] as const;
@@ -41,6 +42,7 @@ export function muscleSplit(sessions: { exercises: ExerciseRow[] }[]): {
   for (const w of sessions) {
     const inSession = new Set<MuscleGroup>();
     for (const e of w.exercises) {
+      if (isWarmup(e.name)) continue;
       const groups = muscleGroups(e.name);
       if (groups.length === 0) {
         unknown.set(e.name.trim().toLowerCase(), e.name.trim());

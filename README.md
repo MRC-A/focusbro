@@ -23,6 +23,16 @@ Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via 
 - Toutes tes séances sont visibles par tes amis (et seulement par eux).
 - Tes amis voient ton prénom et ton pseudo, jamais ta taille ni ton poids.
 
+## Principes de l'app
+
+FocusBro répond à trois moments, et chaque écran n'en sert qu'un :
+
+- **Avant** (`Aujourd'hui`) : quoi faire maintenant. La séance prévue, sinon une suggestion expliquée (`src/lib/workouts/suggest.ts`). La semaine est une barre qu'on charge, un disque par séance.
+- **Pendant** (`/seance/nouvelle/muscu`) : un exercice et une série à la fois, le repos juste au-dessus, les disques à monter dessinés. La séance vit sur l'appareil (`src/lib/draft-store.ts`) jusqu'à l'enregistrement.
+- **Après** (bilan, `Journal`, `Progrès`) : est-ce que ça paie. Les verdicts comparent le niveau, pas la quantité : une série de moins n'est pas un recul (`src/lib/workouts/compare.ts`).
+
+Direction artistique : « fonte », définie dans `src/app/globals.css`. Rouge = muscu et action, bleu = cardio, vert = progrès. Une seule police, Archivo. Un seul bouton rouge par écran.
+
 ## Mise en route
 
 ### 1. Supabase

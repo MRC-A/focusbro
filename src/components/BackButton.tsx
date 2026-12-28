@@ -1,15 +1,24 @@
 import Link from "next/link";
+import { Icon } from "./ui";
 
 export function BackButton({ href, label = "Retour" }: { href: string; label?: string }) {
   return (
-    <Link
-      href={href}
-      aria-label={label}
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface"
-    >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M15 18l-6-6 6-6" />
-      </svg>
+    <Link href={href} aria-label={label} className="press -ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface">
+      <Icon name="back" />
     </Link>
+  );
+}
+
+/** En-tête d'une page de second niveau. */
+export function SubHeader({ href, back, title, sub, action }: { href: string; back?: string; title: string; sub?: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <header className="flex items-center gap-3">
+      <BackButton href={href} label={back} />
+      <div className="min-w-0 flex-1">
+        <h1 className="font-display line-clamp-2 text-[21px] font-extrabold leading-tight tracking-[-0.01em]">{title}</h1>
+        {sub && <p className="truncate text-sm text-faint">{sub}</p>}
+      </div>
+      {action}
+    </header>
   );
 }

@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { GroupShare } from "@/lib/workouts/muscles";
+import { SectionTitle, Segmented } from "./ui";
 
 export const SPLIT_PERIODS = [
   { id: "4s", label: "4 sem.", days: 28 },
@@ -27,51 +27,35 @@ export function MuscleSplit({
   const max = Math.max(...groups.map((g) => g.sets), 1);
   const sorted = [...groups].sort((a, b) => b.sets - a.sets);
   return (
-    <section aria-labelledby="groups-title" className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-[18px]">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="groups-title" className="text-[15px] font-semibold">
-          Groupes musculaires
-        </h2>
-        <nav aria-label="Période" className="flex gap-1">
-          {SPLIT_PERIODS.map((p) => (
-            <Link
-              key={p.id}
-              href={hrefFor(p.id)}
-              scroll={false}
-              aria-current={p.id === period ? "true" : undefined}
-              className={`flex h-8 items-center whitespace-nowrap rounded-full border px-2.5 text-xs ${
-                p.id === period ? "border-accent bg-accent-dim font-semibold text-accent" : "border-line text-muted"
-              }`}
-            >
-              {p.label}
-            </Link>
-          ))}
-        </nav>
-      </div>
-
+    <section aria-labelledby="groups-title">
+      <SectionTitle
+        id="groups-title"
+        action={
+          <div className="w-[216px]">
+            <Segmented size="sm" label="Période" items={SPLIT_PERIODS.map((p) => ({ id: p.id, label: p.label, href: hrefFor(p.id) }))} active={period} />
+          </div>
+        }
+      >
+        Muscles
+      </SectionTitle>
       {totalSets === 0 ? (
-        <p className="text-sm text-muted">Aucune série muscu sur la période.</p>
+        <p className="mt-3 text-muted">Aucune série de muscu sur la période.</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="mt-3 flex flex-col gap-2.5">
           {sorted.map((g) => (
-            <li key={g.group} className="grid grid-cols-[64px_1fr_104px] items-center gap-2 text-sm">
-              <span className={g.sets ? "text-ink" : "text-faint"}>{g.group}</span>
-              <span className="h-2.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
+            <li key={g.group} className="grid grid-cols-[72px_1fr_64px] items-center gap-3 text-[15px]">
+              <span className={g.sets ? "" : "text-faint"}>{g.group}</span>
+              <span className="h-3 overflow-hidden rounded-full bg-surface" aria-hidden="true">
                 <span className="block h-full rounded-full bg-accent" style={{ width: `${(g.sets / max) * 100}%` }} />
               </span>
-              <span className={`whitespace-nowrap text-right text-xs tabular-nums ${g.sets ? "text-muted" : "text-warn"}`}>
-                {g.sets
-                  ? `${Math.round(g.share * 100)} % · ${g.sets} série${g.sets > 1 ? "s" : ""}`
-                  : "pas travaillé"}
-              </span>
+              <span className="whitespace-nowrap text-right tabular-nums text-faint">{g.sets ? `${g.sets} séries` : "—"}</span>
             </li>
           ))}
         </ul>
       )}
-      <p className="text-xs text-faint">
-        Part des séries par groupe : un exercice qui vise deux groupes compte pour les deux. Le cardio (course, padel) n&apos;est
-        pas compté dans les jambes.
-        {unknown.length > 0 && ` Non reconnus : ${unknown.slice(0, 6).join(", ")}${unknown.length > 6 ? "…" : ""}.`}
+      <p className="mt-3 text-sm text-faint">
+        Un exercice qui vise deux muscles compte pour les deux. La course et le padel ne sont pas comptés dans les jambes.
+        {unknown.length > 0 && ` Non reconnus : ${unknown.slice(0, 4).join(", ")}${unknown.length > 4 ? "…" : ""}.`}
       </p>
     </section>
   );

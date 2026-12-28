@@ -1,22 +1,39 @@
-import { fmt, type ExerciseComparison } from "./compare";
+import { fmt, topSets, type ExerciseComparison } from "./compare";
+import { stepLoad, type Equipment, type LoadType } from "./loads";
+import type { SetRow } from "./types";
 
-/** Conseil simple pour la prochaine séance du même type, à partir de la comparaison. */
-export function nextTimeAdvice(c: ExerciseComparison): string {
+/** À partir de ce nombre de reps sur toutes les séries, on monte la charge plutôt que les reps. */
+const REPS_TO_LOAD_UP = 12;
+
+type Context = { sets?: SetRow[]; loadType?: LoadType | null; equipment?: Equipment | null };
+
+/**
+ * Cible pour la prochaine séance : double progression (d'abord les reps, puis la charge),
+ * avec des charges que le matériel permet vraiment.
+ */
+export function nextTimeAdvice(c: ExerciseComparison, ctx: Context = {}): string {
   const cur = c.current;
   if (!cur) return "";
-  const at = cur.weight_kg ? ` à ${fmt(cur.weight_kg)} kg` : "";
-  switch (c.verdict) {
-    case "progres":
-      return `Garde la charge et vise +1 rep par série${at}.`;
-    case "stagne":
-      return `Vise +1 rep sur la dernière série${at}, ou une série de plus.`;
-    case "recul":
-      return c.previous?.weight_kg
-        ? `Reviens à ${fmt(c.previous.weight_kg)} kg et vérifie ta récup (sommeil, cardio la veille).`
-        : "Vérifie ta récup (sommeil, cardio la veille) avant de forcer.";
-    case "nouveau":
-      return `Refais la même chose${at} pour avoir une base de comparaison.`;
+  if (ctx.loadType === "temps") return c.verdict === "recul" ? `Retrouve ${c.previous?.reps ?? cur.reps} s` : `Vise ${cur.reps + 5} s`;
+  const kg = cur.weight_kg;
+  const at = kg ? ` à ${fmt(kg)} kg` : "";
+  if (c.verdict === "nouveau") return `Refais ${cur.reps} reps${at} pour avoir un repère`;
+  if (c.verdict === "recul") {
+    const p = c.previous;
+    return p ? `Retrouve ${p.weight_kg ? `${fmt(p.weight_kg)} kg × ${p.reps}` : `${p.reps} reps`}, si tu es bien reposé` : "";
   }
+  const work = topSets(ctx.sets ?? [cur]);
+  const min = Math.min(...work.map((s) => s.reps));
+  if (kg && min >= REPS_TO_LOAD_UP) {
+    const type = ctx.loadType ?? "autre";
+    const next = stepLoad(ctx.equipment ?? null, type, kg, 1);
+    if (next && next > kg) {
+      // Reps qui gardent à peu près le même niveau à la nouvelle charge (Epley), bornées à une plage utile.
+      const reps = Math.min(REPS_TO_LOAD_UP, Math.max(6, Math.floor((kg * (1 + min / 30) * 30) / next - 30)));
+      return `Passe à ${fmt(next)} kg, vise ${reps} reps`;
+    }
+  }
+  return min < cur.reps ? `Vise ${cur.reps} reps sur toutes les séries${at}` : `Vise ${cur.reps + 1} reps${at}`;
 }
 
 /** Allure en min/km, ex. "5:21 /km". */

@@ -1,17 +1,18 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import { compareWorkout, normalizeExerciseName } from "./compare";
+import { bestByExercise, compareWorkout } from "./compare";
+import { normalizeExerciseName } from "./names";
 import type { LoadType } from "./loads";
 import type { ExerciseRow, SetRow, WorkoutDetail, WorkoutSummary } from "./types";
 
 export type Supabase = SupabaseClient<Database>;
 
 const SUMMARY = "id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe";
-const DETAIL = `${SUMMARY}, user_id, elevation_m, avg_hr, notes, source,
-  workout_exercises(name, position, load_type, exercise_sets(reps, weight_kg, position))`;
+const DETAIL = `${SUMMARY}, user_id, elevation_m, avg_hr, notes, source, external_id,
+  workout_exercises(name, position, load_type, notes, exercise_sets(reps, weight_kg, rpe, position))`;
 
-type RawExercise = { name: string; position: number; load_type: LoadType | null; exercise_sets: (SetRow & { position: number })[] };
+type RawExercise = { name: string; position: number; load_type: LoadType | null; notes?: string; exercise_sets: (SetRow & { position: number })[] };
 
 function toExercises(raw: RawExercise[] | null | undefined): ExerciseRow[] {
   return [...(raw ?? [])]
@@ -19,9 +20,10 @@ function toExercises(raw: RawExercise[] | null | undefined): ExerciseRow[] {
     .map((e) => ({
       name: e.name,
       load_type: e.load_type ?? null,
+      ...(e.notes ? { notes: e.notes } : {}),
       sets: [...e.exercise_sets]
         .sort((a, b) => a.position - b.position)
-        .map((s) => ({ reps: s.reps, weight_kg: s.weight_kg === null ? null : Number(s.weight_kg) })),
+        .map((s) => ({ reps: s.reps, weight_kg: s.weight_kg === null ? null : Number(s.weight_kg), ...(s.rpe ? { rpe: s.rpe } : {}) })),
     }));
 }
 
@@ -90,6 +92,6 @@ export function lastSetsByExercise(workouts: { exercises: ExerciseRow[] }[]): Ma
 /** Comparaison exercice par exercice avec les séances précédentes (bilan de séance). */
 export async function workoutReport(supabase: Supabase, w: WorkoutDetail) {
   if (w.category !== "muscu") return [];
-  const previous = await recentMuscu(supabase, { userId: w.user_id, before: w.performed_at, limit: 60 });
-  return compareWorkout(w.exercises, lastSetsByExercise(previous));
+  const previous = await recentMuscu(supabase, { userId: w.user_id, before: w.performed_at, limit: 200 });
+  return compareWorkout(w.exercises, lastSetsByExercise(previous), bestByExercise(previous));
 }

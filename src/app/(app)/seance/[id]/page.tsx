@@ -1,176 +1,184 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { BackButton } from "@/components/BackButton";
-import { workoutLabel } from "@/components/WorkoutList";
+import { SubHeader } from "@/components/BackButton";
+import { KudosButton } from "@/components/KudosButton";
+import { buttonClass } from "@/components/ui";
+import { formatMinutes, workoutLabel } from "@/components/WorkoutList";
+import { kudosFor, nameOf, publicProfiles } from "@/lib/community/queries";
+import { effortOf } from "@/lib/effort";
 import { formatDay, formatNumber } from "@/lib/format";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { nextTimeAdvice, pace, speed } from "@/lib/workouts/advice";
-import { fmt, formatSet, setCount, volume, type Verdict } from "@/lib/workouts/compare";
+import { fmt, formatSets, setCount, volume, type Verdict } from "@/lib/workouts/compare";
+import { loadTypeOf, parseEquipment } from "@/lib/workouts/loads";
 import { getWorkout, workoutReport } from "@/lib/workouts/queries";
 import { CARDIO_LABELS } from "@/lib/workouts/schema";
-import { KudosButton } from "@/components/KudosButton";
-import { kudosFor, nameOf, publicProfiles } from "@/lib/community/queries";
 import { deleteWorkout } from "../actions";
 
 const VERDICT: Record<Verdict, { label: string; className: string }> = {
-  progres: { label: "Progrès", className: "text-good" },
-  stagne: { label: "Stagne", className: "text-warn" },
-  recul: { label: "Recul", className: "text-warn" },
-  nouveau: { label: "Nouveau", className: "text-faint" },
+  progres: { label: "Progrès", className: "bg-good/15 text-good" },
+  stagne: { label: "Tenu", className: "bg-raised text-muted" },
+  recul: { label: "En dessous", className: "bg-warn/15 text-warn" },
+  nouveau: { label: "Première fois", className: "bg-raised text-muted" },
 };
 
-const SOURCE: Record<string, string> = { manuel: "Saisie manuelle", claude: "Envoyée par Claude", strava: "Importée de Strava" };
+const SOURCE: Record<string, string> = { manuel: "Saisie dans l'app", claude: "Envoyée par Claude", strava: "Importée de Strava" };
 
-function Tile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[14px] border border-line bg-surface p-3">
-      <div className="text-xs text-faint">{label}</div>
-      <div className="font-display text-xl font-bold">{value}</div>
-    </div>
-  );
+/** La séance résumée en une phrase, sans enjoliver. */
+function headline(verdicts: Verdict[], records: number): string {
+  const n = (v: Verdict) => verdicts.filter((x) => x === v).length;
+  const [up, same, down, fresh] = [n("progres"), n("stagne"), n("recul"), n("nouveau")];
+  if (up + same + down === 0) return fresh > 0 ? "Point de départ posé" : "Séance enregistrée";
+  const parts = [up && `${up} progrès`, same && `${same} tenu${same > 1 ? "s" : ""}`, down && `${down} en dessous`].filter(Boolean).join(", ");
+  return records > 0 ? `${parts}, dont ${records} record${records > 1 ? "s" : ""}` : parts;
 }
 
-export default async function WorkoutPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ nouvelle?: string }>;
-}) {
+export default async function WorkoutPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ nouvelle?: string }> }) {
   const [{ id }, { nouvelle }] = await Promise.all([params, searchParams]);
-  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await createClient();
   const userId = await getUserId(supabase);
   if (!userId) redirect("/login");
-  const [w, kudos, people] = await Promise.all([getWorkout(supabase, id), kudosFor(supabase, id), publicProfiles(supabase)]);
+  const [w, kudos, people, { data: me }] = await Promise.all([
+    getWorkout(supabase, id),
+    kudosFor(supabase, id),
+    publicProfiles(supabase),
+    supabase.from("profiles").select("equipment").eq("id", userId).maybeSingle(),
+  ]);
   if (!w) notFound();
 
   const mine = w.user_id === userId;
   const isMuscu = w.category === "muscu";
-  const comparisons = await workoutReport(supabase, w);
+  const report = await workoutReport(supabase, w);
+  const equipment = mine ? parseEquipment(me?.equipment) : null;
+  const effort = effortOf(w.rpe);
   const author = mine ? null : nameOf(people, w.user_id);
+  const type = CARDIO_LABELS[w.cardio_type ?? "autre"];
 
-  const tiles: [string, string][] = isMuscu
-    ? [
-        ["Volume", `${formatNumber(Math.round(volume(w.exercises)))} kg`],
-        ["Séries", String(setCount(w.exercises))],
-        ["Durée", w.duration_min ? `${w.duration_min} min` : "—"],
-      ]
-    : (
-        [
-          ["Durée", w.duration_min ? `${w.duration_min} min` : null],
-          ["Distance", w.distance_km ? `${fmt(w.distance_km)} km` : null],
-          ["Allure", w.cardio_type === "velo" ? speed(w.duration_min, w.distance_km) : pace(w.duration_min, w.distance_km)],
-          ["D+", w.elevation_m ? `${w.elevation_m} m` : null],
-          ["FC moy.", w.avg_hr ? `${w.avg_hr} bpm` : null],
-          ["Intensité", w.rpe ? `${w.rpe}/10` : null],
-        ] as [string, string | null][]
-      ).filter((t): t is [string, string] => t[1] !== null);
-  if (isMuscu && w.rpe) tiles.push(["Intensité", `${w.rpe}/10`]);
+  const facts = (
+    isMuscu
+      ? [
+          ["Durée", w.duration_min && formatMinutes(w.duration_min)],
+          ["Séries", String(setCount(w.exercises))],
+          ["Soulevé", volume(w.exercises) > 0 && `${formatNumber(Math.round(volume(w.exercises)))} kg`],
+          ["Ressenti", effort?.label],
+        ]
+      : [
+          ["Durée", w.duration_min && formatMinutes(w.duration_min)],
+          ["Distance", w.distance_km && `${fmt(w.distance_km)} km`],
+          [w.cardio_type === "velo" ? "Vitesse" : "Allure", w.cardio_type === "velo" ? speed(w.duration_min, w.distance_km) : pace(w.duration_min, w.distance_km)],
+          ["Dénivelé", w.elevation_m && `${w.elevation_m} m`],
+          ["FC moyenne", w.avg_hr && `${w.avg_hr} bpm`],
+          ["Ressenti", effort?.label],
+        ]
+  ).filter((f): f is [string, string] => Boolean(f[1]));
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <BackButton href={!mine ? "/classement" : nouvelle ? "/" : "/historique"} />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate font-display text-[22px] font-bold">{workoutLabel(w)}</h1>
-          <p className="text-xs text-faint">
-            {author && <span className="font-semibold text-muted">{author} · </span>}
-            {isMuscu ? "Muscu" : `Cardio · ${CARDIO_LABELS[w.cardio_type ?? "autre"]}`} · {formatDay(w.performed_at)}
+    <div className="flex flex-col gap-6">
+      <SubHeader
+        href={mine ? "/historique" : "/classement"}
+        title={workoutLabel(w)}
+        sub={[author, !isMuscu && w.title && type, formatDay(w.performed_at)].filter(Boolean).join(" · ")}
+        action={
+          mine && (
+            <Link href={`/seance/${w.id}/modifier`} className="press flex h-11 items-center px-1 text-[15px] font-semibold text-muted">
+              Corriger
+            </Link>
+          )
+        }
+      />
+
+      <section aria-label="Résumé" className={nouvelle ? "animate-rise" : undefined}>
+        {nouvelle && (
+          <p role="status" className="mb-1 font-semibold text-good">
+            Séance enregistrée
           </p>
-        </div>
-      </div>
+        )}
+        {isMuscu && (
+          <p className="font-display mb-4 text-[28px] font-extrabold leading-[1.1] tracking-[-0.015em] text-balance">
+            {headline(report.map((c) => c.verdict), report.filter((c) => c.record).length)}
+          </p>
+        )}
+        <dl className={`grid gap-x-4 gap-y-4 ${isMuscu ? "grid-cols-4" : "grid-cols-2"}`}>
+          {facts.map(([label, value]) => (
+            <div key={label} className="flex flex-col-reverse justify-end">
+              <dt className="text-sm text-faint">{label}</dt>
+              <dd className={`font-extrabold leading-tight tabular-nums ${isMuscu ? "text-[17px]" : "font-display text-[28px]"}`}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
-      {nouvelle && (
-        <div role="status" className="flex items-center gap-3 rounded-2xl bg-accent p-4 font-semibold text-bg">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M5 12l5 5L20 7" />
-          </svg>
-          Séance enregistrée
-        </div>
-      )}
-
-      <div className="grid grid-cols-3 gap-2">
-        {tiles.map(([label, value]) => (
-          <Tile key={label} label={label} value={value} />
-        ))}
-      </div>
-
-      {isMuscu && comparisons.length > 0 && (
-        <section aria-labelledby="report-title" className="flex flex-col gap-3 rounded-[18px] border border-line bg-surface p-4">
-          <h2 id="report-title" className="text-[15px] font-semibold">
-            Comparé à la dernière fois
-          </h2>
-          <ul className="flex flex-col gap-3">
-            {comparisons.map((c) => (
-              <li key={c.name} className="flex flex-col gap-0.5 text-sm leading-snug">
-                <p>
-                  <span className={`font-semibold ${VERDICT[c.verdict].className}`}>{VERDICT[c.verdict].label}</span> · {c.name} :{" "}
-                  {formatSet(c.current)}
-                  {c.previous && <span className="text-faint"> (avant : {formatSet(c.previous)})</span>}
-                </p>
-                <p className="text-faint">
-                  {c.verdict !== "nouveau" && `${c.detail}. `}
-                  Prochaine fois : {nextTimeAdvice(c)}
-                </p>
+      {isMuscu && (
+        <ul className="flex flex-col">
+          {w.exercises.map((e, i) => {
+            const c = report.find((r) => r.name === e.name);
+            const loadType = loadTypeOf(e);
+            return (
+              <li key={i} className="border-t border-surface py-4 first:border-t-0 first:pt-0">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="font-bold leading-snug">{e.name}</h2>
+                  {c && (
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[13px] font-semibold leading-none ${c.record ? "bg-accent text-on-accent" : VERDICT[c.verdict].className}`}>
+                      {c.record ? "Record" : VERDICT[c.verdict].label}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-[17px] tabular-nums">{formatSets(e.sets, loadType)}</p>
+                {c && c.verdict !== "nouveau" && <p className="text-[15px] text-faint">{c.detail}</p>}
+                {e.notes && <p className="text-[15px] text-faint">{e.notes}</p>}
+                {mine && c && (
+                  <p className="mt-1.5 text-[15px] leading-snug text-muted">
+                    <b className="font-semibold text-ink">Prochaine fois :</b> {nextTimeAdvice(c, { sets: e.sets, loadType, equipment })}
+                  </p>
+                )}
               </li>
-            ))}
-          </ul>
-        </section>
+            );
+          })}
+        </ul>
       )}
-
-      {isMuscu &&
-        w.exercises.map((e) => (
-          <section key={e.name} aria-label={e.name} className="rounded-[18px] border border-line bg-surface p-4">
-            <h2 className="mb-2 font-semibold">{e.name}</h2>
-            <ol className="flex flex-col gap-1 text-sm text-muted">
-              {e.sets.map((s, i) => (
-                <li key={i} className="flex gap-3">
-                  <span className="w-6 text-faint">{i + 1}</span>
-                  <span>{formatSet(s)}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-        ))}
 
       {w.notes && (
-        <section aria-labelledby="notes-title" className="rounded-[18px] border border-line bg-surface p-4">
-          <h2 id="notes-title" className="mb-1 text-sm text-faint">
+        <section aria-labelledby="notes-title">
+          <h2 id="notes-title" className="mb-1 text-[17px] font-bold">
             Notes
           </h2>
-          <p className="whitespace-pre-line">{w.notes}</p>
+          <p className="whitespace-pre-line text-muted">{w.notes}</p>
         </section>
       )}
 
       {mine ? (
-        kudos.length > 0 && (
-          <p className="text-center text-sm text-accent">Bravo de {kudos.map((id) => nameOf(people, id)).join(", ")}</p>
-        )
+        kudos.length > 0 && <p className="text-[15px] text-muted">Bravo de {kudos.map((k) => nameOf(people, k)).join(", ")}</p>
       ) : (
-        <div className="flex items-center justify-center gap-3">
+        <div className="flex justify-center">
           <KudosButton workoutId={w.id} count={kudos.length} active={kudos.includes(userId)} />
         </div>
       )}
 
-      <p className="text-center text-xs text-faint">{SOURCE[w.source]}</p>
-
-      {mine && isMuscu && (
-        <Link href={`/seance/nouvelle/muscu?depuis=${w.id}`} className="flex h-12 items-center justify-center rounded-xl border border-line bg-surface font-medium">
-          Refaire cette séance
-        </Link>
-      )}
-
       {mine && (
-        <details className="text-sm">
-          <summary className="flex h-11 cursor-pointer items-center justify-center text-faint">Supprimer la séance</summary>
-          <form action={deleteWorkout} className="mt-2">
-            <input type="hidden" name="id" value={w.id} />
-            <button type="submit" className="h-12 w-full rounded-xl border border-warn/50 font-medium text-warn">
-              Confirmer la suppression
-            </button>
-          </form>
-        </details>
+        <div className="flex flex-col gap-1">
+          {nouvelle ? (
+            <Link href="/" className={buttonClass.primary}>
+              Terminé
+            </Link>
+          ) : (
+            isMuscu && (
+              <Link href={`/seance/nouvelle/muscu?depuis=${w.id}`} className={buttonClass.secondary}>
+                Refaire cette séance
+              </Link>
+            )
+          )}
+          <details>
+            <summary className="press flex h-12 cursor-pointer list-none items-center justify-center text-[15px] text-faint [&::-webkit-details-marker]:hidden">Supprimer la séance</summary>
+            <form action={deleteWorkout}>
+              <input type="hidden" name="id" value={w.id} />
+              <button type="submit" className={`${buttonClass.secondary} w-full text-warn`}>
+                Supprimer définitivement
+              </button>
+            </form>
+          </details>
+          <p className="mt-1 text-center text-sm text-faint">{SOURCE[w.source]}</p>
+        </div>
       )}
     </div>
   );
