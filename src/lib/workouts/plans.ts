@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { addDays, parisToday } from "@/lib/paris";
+import { assertRead } from "@/lib/supabase/read";
 import type { Supabase } from "./queries";
 import { LOAD_TYPES, type LoadType } from "./loads";
 import { CARDIO_TYPES, type CardioType } from "./schema";
@@ -109,11 +110,12 @@ export async function upcomingPlans(supabase: Supabase, opts: { userId: string; 
     .order("planned_for", { ascending: true })
     .order("created_at", { ascending: true })
     .limit(opts.limit ?? 10);
-  if (error) throw error;
+  assertRead("séances prévues", error);
   return (data ?? []).map((r) => toPlan(r as Record<string, unknown>));
 }
 
 export async function getPlan(supabase: Supabase, id: string): Promise<Plan | null> {
-  const { data } = await supabase.from("planned_workouts").select(PLAN_COLUMNS).eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("planned_workouts").select(PLAN_COLUMNS).eq("id", id).maybeSingle();
+  assertRead("séance prévue", error);
   return data ? toPlan(data as Record<string, unknown>) : null;
 }

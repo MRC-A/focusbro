@@ -55,6 +55,21 @@ describe("serveur MCP", () => {
     });
   });
 
+  it("annonce une séance enregistrée même si son bilan est illisible, pour ne pas la créer deux fois", async () => {
+    const { createMcpServer } = await import("@/lib/mcp/server");
+    const rpc = vi.fn().mockResolvedValue({ data: "w1", error: null });
+    const from = vi.fn(() => {
+      throw new Error("base en panne");
+    });
+    const server = createMcpServer({ supabase: { rpc, from } as never, userId: "u", appUrl: "https://app.test" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const res = await client.callTool({ name: "enregistrer_seance", arguments: { categorie: "cardio", type_cardio: "padel", duree_min: 90 } });
+    expect(res.isError).toBeFalsy();
+    expect(JSON.stringify(res.content)).toContain("w1");
+  });
+
   it("prépare une séance muscu à l'avance, sans l'enregistrer comme faite", async () => {
     const { createMcpServer } = await import("@/lib/mcp/server");
     const rpc = vi.fn();

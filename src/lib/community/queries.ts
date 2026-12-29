@@ -1,4 +1,5 @@
 import "server-only";
+import { assertRead } from "@/lib/supabase/read";
 import type { Supabase } from "@/lib/workouts/queries";
 import type { WorkoutSummary } from "@/lib/workouts/types";
 
@@ -25,7 +26,7 @@ export type BoardRow = Person & {
 /** Prénom et pseudo de tous les inscrits. */
 export async function publicProfiles(supabase: Supabase): Promise<Person[]> {
   const { data, error } = await supabase.rpc("public_profiles");
-  if (error) console.error("public_profiles", error.code, error.message);
+  assertRead("public_profiles", error);
   return data ?? [];
 }
 
@@ -37,7 +38,7 @@ export function nameOf(people: Person[], id: string) {
 /** Toutes les mesures du classement global depuis `since`. */
 export async function leaderboard(supabase: Supabase, since: Date): Promise<BoardRow[]> {
   const { data, error } = await supabase.rpc("leaderboard", { since: since.toISOString() });
-  if (error) console.error("leaderboard", error.code, error.message);
+  assertRead("leaderboard", error);
   return (data ?? []).map((r) => ({
     ...r,
     active_days: Number(r.active_days),
@@ -63,7 +64,7 @@ export async function globalFeed(
     .order("performed_at", { ascending: false })
     .limit(opts.limit ?? 40);
   const [{ data, error }, people] = await Promise.all([opts.of ? query.eq("user_id", opts.of) : opts.mine ? query : query.neq("user_id", opts.userId), opts.people]);
-  if (error) console.error("feed", error.code, error.message);
+  assertRead("feed", error);
   return (data ?? []).map(({ kudos, ...w }) => ({
     ...w,
     distance_km: w.distance_km === null ? null : Number(w.distance_km),
@@ -91,7 +92,7 @@ export async function activityDays(supabase: Supabase, since: Date) {
       .order("day")
       .order("user_id")
       .range(out.length, out.length + PAGE - 1);
-    if (error) console.error("activity_days", error.code, error.message);
+    assertRead("activity_days", error);
     out.push(...(data ?? []));
     if (!data || data.length < PAGE) return out;
   }

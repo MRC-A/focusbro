@@ -18,7 +18,8 @@ export default async function MuscuPage({ searchParams }: { searchParams: Promis
   const userId = await getUserId(supabase);
   if (!userId) redirect("/login");
   const [recent, plan, from, { data: profile }] = await Promise.all([
-    recentMuscu(supabase, { userId, limit: 120 }),
+    // L'historique n'est qu'une aide : sans lui, on doit quand même pouvoir reprendre et finir sa séance.
+    recentMuscu(supabase, { userId, limit: 120 }).catch(() => []),
     isId(planId) ? getPlan(supabase, planId) : null,
     isId(depuis) ? getWorkout(supabase, depuis) : null,
     supabase.from("profiles").select("equipment").eq("id", userId).maybeSingle(),
