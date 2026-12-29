@@ -9,8 +9,8 @@ import type { ExerciseRow, SetRow, WorkoutDetail, WorkoutSummary } from "./types
 export type Supabase = SupabaseClient<Database>;
 
 const SUMMARY = "id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe";
-const DETAIL = `${SUMMARY}, user_id, elevation_m, avg_hr, notes, source, external_id,
-  workout_exercises(name, position, load_type, notes, exercise_sets(reps, weight_kg, rpe, position))`;
+const DETAIL = `${SUMMARY}, user_id, elevation_m, source, external_id,
+  workout_exercises(name, position, load_type, exercise_sets(reps, weight_kg, rpe, position))`;
 
 type RawExercise = { name: string; position: number; load_type: LoadType | null; notes?: string; exercise_sets: (SetRow & { position: number })[] };
 
@@ -27,13 +27,40 @@ function toExercises(raw: RawExercise[] | null | undefined): ExerciseRow[] {
     }));
 }
 
+type PrivateFields = { notes: string; avg_hr: number | null; exercise_notes: Record<string, string> };
+
+/**
+ * Notes et fréquence cardiaque, que la base ne donne qu'à l'auteur de la séance.
+ * En cas d'erreur on s'arrête : corriger une séance affichée sans ses notes les effacerait.
+ */
+async function privateFields(supabase: Supabase, id: string): Promise<PrivateFields | null> {
+  const { data, error } = await supabase.rpc("private_fields", { w: id });
+  if (!error) return (data?.[0] as PrivateFields | undefined) ?? null;
+  if (error.code !== "PGRST202") throw new Error(`private_fields ${error.code} ${error.message}`);
+
+  // La migration 20261229010000 n'est pas encore passée : les colonnes sont toujours lisibles.
+  const old = await supabase.from("workouts").select("user_id, notes, avg_hr, workout_exercises(position, notes)").eq("id", id).maybeSingle();
+  if (old.error) throw new Error(`champs privés ${old.error.code} ${old.error.message}`);
+  const { data: auth } = await supabase.auth.getClaims();
+  if (!old.data || old.data.user_id !== auth?.claims.sub) return null;
+  const exercises = old.data.workout_exercises as unknown as { position: number; notes: string }[];
+  return { notes: old.data.notes, avg_hr: old.data.avg_hr, exercise_notes: Object.fromEntries(exercises.map((e) => [e.position, e.notes])) };
+}
+
+/** Séance complète. Pour la séance de quelqu'un d'autre, notes et fréquence cardiaque sont vides. */
 export async function getWorkout(supabase: Supabase, id: string): Promise<WorkoutDetail | null> {
-  const { data } = await supabase.from("workouts").select(DETAIL).eq("id", id).maybeSingle();
+  const [{ data }, mine] = await Promise.all([supabase.from("workouts").select(DETAIL).eq("id", id).maybeSingle(), privateFields(supabase, id)]);
   if (!data) return null;
-  const { workout_exercises, ...rest } = data as unknown as Omit<WorkoutDetail, "exercises"> & {
+  const { workout_exercises, ...rest } = data as unknown as Omit<WorkoutDetail, "exercises" | "notes" | "avg_hr"> & {
     workout_exercises: RawExercise[];
   };
-  return { ...rest, distance_km: rest.distance_km === null ? null : Number(rest.distance_km), exercises: toExercises(workout_exercises) };
+  return {
+    ...rest,
+    distance_km: rest.distance_km === null ? null : Number(rest.distance_km),
+    notes: mine?.notes ?? "",
+    avg_hr: mine?.avg_hr ?? null,
+    exercises: toExercises(workout_exercises?.map((e) => ({ ...e, notes: mine?.exercise_notes[e.position] }))),
+  };
 }
 
 // Tous les inscrits voient les séances de tout le monde (RLS) : on filtre toujours par utilisateur.

@@ -33,10 +33,7 @@ beforeAll(async () => {
   for (const file of readdirSync(dir).sort()) {
     await db.exec(readFileSync(join(dir, file), "utf8"));
   }
-  // Droits par défaut que Supabase donne au rôle authenticated.
   await db.exec(`
-    grant usage on schema public to authenticated;
-    grant all on all tables in schema public to authenticated;
     insert into auth.users (id, email) values ('${ALEX}', 'alex@example.com'), ('${SARAH}', 'sarah@example.com');
   `);
 });
@@ -53,7 +50,7 @@ const muscu = {
 describe("schéma", () => {
   it("crée un profil à l'inscription", async () => {
     const r = await db.query<{ display_name: string }>(`select display_name from public.profiles where id = $1`, [ALEX]);
-    expect(r.rows[0].display_name).toBe("alex");
+    expect(r.rows[0].display_name).toBe(""); // jamais le début de l'email
   });
 
   it("corrige une séance sans changer son id ni laisser d'anciennes séries", async () => {
@@ -73,8 +70,10 @@ describe("schéma", () => {
       expect(again).toBe(id);
       const w = await db.query<{ duration_min: number; source: string }>(`select duration_min, source from public.workouts where id = $1`, [id]);
       expect(w.rows).toEqual([{ duration_min: 62, source: "claude" }]);
-      const e = await db.query(`select name, notes from public.workout_exercises where workout_id = $1`, [id]);
-      expect(e.rows).toEqual([{ name: "Pompes", notes: "mains serrées" }]);
+      const e = await db.query(`select name from public.workout_exercises where workout_id = $1`, [id]);
+      expect(e.rows).toEqual([{ name: "Pompes" }]);
+      const p = await db.query(`select exercise_notes from public.private_fields($1)`, [id]);
+      expect(p.rows).toEqual([{ exercise_notes: { "0": "mains serrées" } }]);
       await db.query(`delete from public.workouts where id = $1`, [id]);
     });
   });

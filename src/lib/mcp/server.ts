@@ -375,7 +375,7 @@ export function createMcpServer(ctx: Ctx) {
         mesure,
         classement: sortBoard(rows, mesure).map((r, i) => ({
           rang: i + 1,
-          nom: r.is_me ? "moi" : r.username || r.display_name,
+          nom: r.is_me ? "moi" : r.username || r.display_name || "Anonyme",
           valeur: formatMetric(metricValue(r, mesure), mesure),
           jours_actifs: r.active_days,
           seances: r.sessions,

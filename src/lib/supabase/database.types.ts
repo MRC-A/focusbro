@@ -202,6 +202,10 @@ export type Database = {
         Args: { week_start: string };
         Returns: { user_id: string; display_name: string; username: string | null; sessions: number; is_me: boolean }[];
       };
+      private_fields: {
+        Args: { w: string };
+        Returns: { notes: string; avg_hr: number | null; exercise_notes: Json }[];
+      };
       public_profiles: {
         Args: Record<string, never>;
         Returns: { user_id: string; display_name: string; username: string | null }[];

@@ -25,7 +25,7 @@ export default async function ProfilePage() {
   if (!profile && !error) {
     ({ data: profile, error } = await supabase
       .from("profiles")
-      .insert({ id: user.id, display_name: user.email?.split("@")[0] ?? "" })
+      .insert({ id: user.id })
       .select(columns)
       .single());
   }

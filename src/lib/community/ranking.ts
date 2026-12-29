@@ -77,7 +77,7 @@ export function positionSentence<T extends Row & { is_me: boolean }>(sorted: T[]
   const i = sorted.findIndex((r) => r.is_me);
   if (i < 0 || sorted.length < 2) return null;
   const mine = metricValue(sorted[i], m);
-  const who = (r: Row) => r.username || r.display_name;
+  const who = (r: Row) => r.username || r.display_name || "Anonyme";
   if (i === 0) {
     const gap = mine - metricValue(sorted[1], m);
     return gap > 0 ? `${formatMetric(Math.round(gap * 10) / 10, m)} d'avance sur ${who(sorted[1])}.` : `À égalité avec ${who(sorted[1])}.`;

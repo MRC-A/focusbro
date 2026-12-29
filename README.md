@@ -20,8 +20,9 @@ Les séances arrivent soit par saisie dans l'app, soit envoyées par Claude via 
 
 ### Amis et confidentialité
 
-- Toutes tes séances sont visibles par tes amis (et seulement par eux).
-- Tes amis voient ton prénom et ton pseudo, jamais ta taille ni ton poids.
+- Tes séances sont visibles par tous les inscrits, sauf tes notes et ta fréquence cardiaque, que toi seul peux lire.
+- Les autres voient ton prénom et ton pseudo, jamais ta taille, ton poids, ton matériel, ton email ni tes séances prévues.
+- Côté base, une colonne ajoutée à `workouts` ou `workout_exercises` reste illisible tant qu'une migration n'en donne pas le droit de lecture (voir `20261229010000_vie_privee.sql`).
 
 ## Principes de l'app
 
@@ -88,7 +89,7 @@ Les jours de repos ne sont jamais enregistrés : un jour sans séance est un jou
 
 ## Connecter Claude (serveur MCP)
 
-L'app expose un serveur MCP sur `/api/mcp`. Claude s'y connecte avec le compte de chaque utilisateur, via le serveur OAuth 2.1 de Supabase : chacun n'accède qu'à ses propres séances (et à celles que ses amis partagent).
+L'app expose un serveur MCP sur `/api/mcp`. Claude s'y connecte avec le compte de chaque utilisateur, via le serveur OAuth 2.1 de Supabase : chacun n'accède qu'à ses propres séances (et, sans les notes ni la fréquence cardiaque, à celles des autres inscrits).
 
 | Outil | Rôle |
 | --- | --- |

@@ -25,6 +25,12 @@ const OWNER: Record<string, string> = {
 };
 const TABLES = Object.keys(OWNER);
 
+/** Un refus de droits vaut « rien » ; toute autre erreur doit faire échouer le test. */
+const denied = (e: Error) => {
+  if (!/permission denied/.test(e.message)) throw e;
+  return [];
+};
+
 const rowsOf = (table: string, id: string) => db.admin(`select * from public.${table} where ${OWNER[table]} = $1 order by 1, 2`, [id]);
 
 beforeAll(async () => {
@@ -70,13 +76,16 @@ describe("toutes les tables", () => {
 describe("visiteur sans compte", () => {
   it.each(TABLES)("ne lit rien dans %s", async (table) => {
     expect(await rowsOf(table, ALEX)).not.toEqual([]); // il y a bien quelque chose à protéger
-    expect(await db.as(visitor, `select * from public.${table}`)).toEqual([]);
+    // Refusé par les droits ou vide par les règles : dans les deux cas, rien ne sort.
+    for (const cols of ["*", OWNER[table]]) {
+      expect(await db.as(visitor, `select ${cols} from public.${table}`).catch(denied)).toEqual([]);
+    }
   });
 
   it.each(TABLES)("ne modifie ni ne supprime rien dans %s", async (table) => {
     const before = await rowsOf(table, ALEX);
-    await db.as(visitor, `update public.${table} set ${OWNER[table]} = ${OWNER[table]}`);
-    await db.as(visitor, `delete from public.${table}`);
+    await db.as(visitor, `update public.${table} set ${OWNER[table]} = '${SARAH}'`).catch(denied);
+    await db.as(visitor, `delete from public.${table}`).catch(denied);
     expect(await rowsOf(table, ALEX)).toEqual(before);
   });
 
@@ -102,7 +111,7 @@ describe("autre inscrit", () => {
 
   it.each(TABLES.filter((t) => t !== "friendships"))("ne modifie ni ne supprime les lignes d'Alex dans %s", async (table) => {
     const before = await rowsOf(table, ALEX);
-    await db.as(sarah, `update public.${table} set ${OWNER[table]} = ${OWNER[table]}`);
+    await db.as(sarah, `update public.${table} set ${OWNER[table]} = '${SARAH}' where ${OWNER[table]} = '${ALEX}'`).catch(denied);
     await db.as(sarah, `delete from public.${table} where ${OWNER[table]} = $1`, [ALEX]);
     expect(await rowsOf(table, ALEX)).toEqual(before);
   });
@@ -157,7 +166,80 @@ describe("autre inscrit", () => {
   });
 });
 
+describe("notes et fréquence cardiaque", () => {
+  const PRIVATE = [
+    ["workouts", "notes"],
+    ["workouts", "avg_hr"],
+    ["workout_exercises", "notes"],
+  ];
+  const run = {
+    category: "cardio",
+    cardio_type: "course",
+    external_id: "prive",
+    avg_hr: 162,
+    notes: "mal au genou",
+    exercises: [{ name: "Gammes", notes: "doucement", sets: [] }],
+  };
+  const save = async (over = {}) =>
+    (await db.as<{ id: string }>(user(ALEX), `select public.save_workout($1) as id`, [JSON.stringify({ ...run, ...over })]))[0].id;
+  const read = (who: Role, id: string) => db.as(who, `select * from public.private_fields($1)`, [id]).catch(denied);
+
+  it("sont lues par leur auteur seulement", async () => {
+    const id = await save();
+    expect(await read(user(ALEX), id)).toEqual([{ notes: "mal au genou", avg_hr: 162, exercise_notes: { "0": "doucement" } }]);
+    expect(await read(user(SARAH), id)).toEqual([]);
+    expect(await read(visitor, id)).toEqual([]);
+  });
+
+  it.each(PRIVATE)("%s.%s ne se lit ni ne se devine directement", async (table, column) => {
+    for (const who of [visitor, user(SARAH)]) {
+      for (const sql of [
+        `select ${column} from public.${table}`,
+        `select id from public.${table} where ${column} is not null`,
+        `select id from public.${table} order by ${column}`,
+      ]) {
+        await expect(db.as(who, sql), sql).rejects.toThrow(/permission denied/);
+      }
+    }
+  });
+
+  it("le reste de la séance reste visible par les inscrits", async () => {
+    const seen = await db.as(user(SARAH), `select title, duration_min, distance_km, rpe from public.workouts where user_id = $1`, [ALEX]);
+    expect(seen.length).toBeGreaterThan(0);
+  });
+
+  it("se corrigent en renvoyant la même séance, sans doublon", async () => {
+    const id = await save();
+    expect(await save({ notes: "ça va mieux", avg_hr: null, exercises: [] })).toBe(id);
+    expect(await read(user(ALEX), id)).toEqual([{ notes: "ça va mieux", avg_hr: null, exercise_notes: {} }]);
+  });
+});
+
+describe("noms", () => {
+  it("un nouveau compte ne montre pas son email", async () => {
+    await db.admin(`insert into auth.users (id, email) values ('44444444-4444-4444-4444-444444444444', 'prenom.nom@example.com')`);
+    const people = await db.as(user(SARAH), `select * from public.public_profiles()`);
+    expect(JSON.stringify(people)).not.toMatch(/prenom|nom@/);
+    await db.admin(`delete from auth.users where email = 'prenom.nom@example.com'`);
+  });
+
+  it("40 caractères au plus, y compris à l'inscription", async () => {
+    const long = "x".repeat(5000);
+    await expect(db.as(user(SARAH), `update public.profiles set display_name = $1 where id = $2`, [long, SARAH])).rejects.toThrow(/display_name_length/);
+    const id = "55555555-5555-5555-5555-555555555555";
+    await db.admin(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'l@example.com', $2)`, [id, JSON.stringify({ full_name: long })]);
+    expect(await db.admin(`select char_length(display_name) as n from public.profiles where id = $1`, [id])).toEqual([{ n: 40 }]);
+    await db.admin(`delete from auth.users where id = $1`, [id]);
+  });
+});
+
 describe("bravos", () => {
+  it("portent toujours la date du serveur", async () => {
+    await expect(
+      db.as(user(TOM), `insert into public.kudos (workout_id, created_at) values ($1, '2099-01-01')`, [workout]),
+    ).rejects.toThrow(/permission denied/);
+  });
+
   it("on donne et on retire le sien, une seule fois par séance", async () => {
     const tom = user(TOM);
     await db.as(tom, `insert into public.kudos (workout_id) values ($1)`, [workout]);
