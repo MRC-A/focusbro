@@ -65,6 +65,14 @@ npm run lint
 npm run typecheck
 ```
 
+### 4. Tests
+
+Les tests n'utilisent jamais la vraie base : Postgres tourne en mémoire (PGlite), Supabase est simulé et le réseau est coupé (`tests/setup.ts`).
+
+- `tests/*.test.ts` : calculs, textes, formulaires, lecture des données, outils du connecteur Claude.
+- `tests/security/` : règles d'accès table par table, connexion, jetons du connecteur, clés oubliées dans le code. Une nouvelle table doit être ajoutée à `OWNER` dans `access.test.ts`, sinon les tests échouent.
+- Sur GitHub, tout est relancé à chaque pull request ; les failles connues des dépendances sont aussi vérifiées chaque lundi (`npm audit`).
+
 ## Modèle de données
 
 | Table | Contenu |
