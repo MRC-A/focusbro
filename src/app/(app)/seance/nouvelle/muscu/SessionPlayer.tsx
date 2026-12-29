@@ -7,7 +7,6 @@ import { Sheet } from "@/components/Sheet";
 import { buttonClass, Icon } from "@/components/ui";
 import { readDraft, useDraft, writeDraft } from "@/lib/draft-store";
 import { armSound, defaultRest, useWakeLock } from "@/lib/session-device";
-import { formatSets } from "@/lib/workouts/compare";
 import { LOAD_LABELS, LOAD_TYPES, type Equipment, type LoadType } from "@/lib/workouts/loads";
 import { isWarmup, normalizeExerciseName } from "@/lib/workouts/names";
 import {
@@ -128,7 +127,6 @@ function Player({ draft, lastSets, knownExercises, loadTypes, equipment }: Props
       title={sheet === "replace" ? "Remplacer par" : "Ajouter un exercice"}
       onClose={() => setSheet(null)}
       known={knownExercises}
-      lastSets={lastSets}
       onPick={(name) => {
         const key = normalizeExerciseName(name);
         const ex = newExercise(name, { sets: lastSets[key], loadType: loadTypes[key] });
@@ -235,18 +233,6 @@ function Player({ draft, lastSets, knownExercises, loadTypes, equipment }: Props
     });
   }
 
-  const reminder = (
-    <div className="text-[15px] leading-snug">
-      {last ? (
-        <p>
-          <span className="text-faint">Dernière fois</span> <span className="font-semibold">{formatSets(last, ex.loadType)}</span>
-        </p>
-      ) : (
-        <p className="text-faint">Première fois : pars léger, garde 2 reps en réserve.</p>
-      )}
-      {ex.hint && <p className="mt-0.5 text-muted">{ex.hint}</p>}
-    </div>
-  );
   const elapsed = Math.floor((now - draft.startedAt) / 1000);
   const canComplete = Number.parseInt(set?.reps ?? "", 10) > 0;
 
@@ -280,9 +266,14 @@ function Player({ draft, lastSets, knownExercises, loadTypes, equipment }: Props
             <Icon name="more" size={24} />
           </button>
         </div>
-        {/* Le repos prend la place du rappel, juste au-dessus de la série qui vient : rien ne bouge à l'écran. */}
-        <div className="mt-3 flex min-h-16 flex-col justify-center">
-          {draft.resting ? (
+        {(ex.hint || !last) && (
+          <p className={`mt-1.5 text-[15px] leading-snug ${ex.hint ? "text-muted" : "text-faint"}`}>
+            {ex.hint ?? "Première fois : pars léger, garde 2 reps en réserve."}
+          </p>
+        )}
+        {/* Le repos se place juste au-dessus de la série qui vient. */}
+        {draft.resting && (
+          <div className="mt-3">
             <RestBar
               end={draft.resting.end}
               total={draft.resting.total}
@@ -293,10 +284,8 @@ function Player({ draft, lastSets, knownExercises, loadTypes, equipment }: Props
               }}
               onDone={() => patch({ resting: null })}
             />
-          ) : (
-            reminder
-          )}
-        </div>
+          </div>
+        )}
 
         <ol className="no-scrollbar -mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5" aria-label="Séries">
           {ex.sets.map((s, j) => (
@@ -329,8 +318,6 @@ function Player({ draft, lastSets, knownExercises, loadTypes, equipment }: Props
             </button>
           </li>
         </ol>
-
-        <div className="mt-3 min-h-10">{draft.resting && reminder}</div>
 
         <div className="flex flex-1 flex-col justify-center pb-4">
           {holdStart ? (

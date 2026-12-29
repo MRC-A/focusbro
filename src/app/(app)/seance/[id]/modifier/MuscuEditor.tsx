@@ -158,7 +158,6 @@ export function MuscuEditor({ workout: w, known, lastSets }: { workout: WorkoutD
         open={adding}
         onClose={() => setAdding(false)}
         known={known}
-        lastSets={lastSets}
         onPick={(name) => {
           const last = lastSets[normalizeExerciseName(name)];
           setExercises((l) => [...l, { key: crypto.randomUUID(), name, load_type: loadTypeOf({ name }), sets: last ? toRows(last) : [{ kg: "", reps: "10" }] }]);
