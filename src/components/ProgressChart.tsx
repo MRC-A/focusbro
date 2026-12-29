@@ -1,4 +1,4 @@
-import { METRIC_LABELS, trendLabel, unitOf, type ExerciseProgress } from "@/lib/workouts/progress";
+import { METRIC_LABELS, trendLabel, type ExerciseProgress } from "@/lib/workouts/progress";
 
 const W = 353;
 const H = 190;
@@ -80,7 +80,7 @@ export function ProgressChart({ progress }: { progress: ExerciseProgress }) {
             ) : null,
           )}
         </svg>
-        <figcaption className="mt-1 text-sm text-faint">{METRIC_LABELS[metric]}. Point blanc : ton record{unitOf(metric) === " kg" ? " de charge" : ""}.</figcaption>
+        <figcaption className="mt-1 text-sm text-faint">{METRIC_LABELS[metric]}. Point blanc : ton record.{metric === "kg" && " Calculée avec la charge et les reps de ta meilleure série."}</figcaption>
       </figure>
     </div>
   );

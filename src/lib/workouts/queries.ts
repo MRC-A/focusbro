@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
+import { assertRead } from "@/lib/supabase/read";
 import { bestByExercise, compareWorkout } from "./compare";
 import { normalizeExerciseName } from "./names";
 import type { LoadType } from "./loads";
@@ -49,7 +50,8 @@ async function privateFields(supabase: Supabase, id: string): Promise<PrivateFie
 
 /** Séance complète. Pour la séance de quelqu'un d'autre, notes et fréquence cardiaque sont vides. */
 export async function getWorkout(supabase: Supabase, id: string): Promise<WorkoutDetail | null> {
-  const [{ data }, mine] = await Promise.all([supabase.from("workouts").select(DETAIL).eq("id", id).maybeSingle(), privateFields(supabase, id)]);
+  const [{ data, error }, mine] = await Promise.all([supabase.from("workouts").select(DETAIL).eq("id", id).maybeSingle(), privateFields(supabase, id)]);
+  assertRead("séance", error);
   if (!data) return null;
   const { workout_exercises, ...rest } = data as unknown as Omit<WorkoutDetail, "exercises" | "notes" | "avg_hr"> & {
     workout_exercises: RawExercise[];
@@ -76,7 +78,8 @@ export async function listWorkouts(
     .limit(opts.limit ?? 500);
   if (opts.since) q = q.gte("performed_at", opts.since.toISOString());
   if (opts.category) q = q.eq("category", opts.category);
-  const { data } = await q;
+  const { data, error } = await q;
+  assertRead("séances", error);
   return (data ?? []).map((w) => ({ ...w, distance_km: w.distance_km === null ? null : Number(w.distance_km) }));
 }
 
@@ -94,7 +97,8 @@ export async function recentMuscu(
     .limit(opts.limit ?? 60);
   if (opts.before) q = q.lt("performed_at", opts.before);
   if (opts.since) q = q.gte("performed_at", opts.since.toISOString());
-  const { data } = await q;
+  const { data, error } = await q;
+  assertRead("séances muscu", error);
   return (data ?? []).map((w) => ({
     id: w.id,
     title: w.title,

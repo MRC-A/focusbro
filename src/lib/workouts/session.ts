@@ -32,7 +32,8 @@ export type Draft = {
 
 export const DRAFT_KEY = "focusbro:brouillon-muscu";
 export const DEFAULT_REST = 90;
-const MAX_AGE = 12 * 3_600_000;
+/** Sans série cochée depuis ce délai, la séance n'est plus « en cours » : elle attend d'être enregistrée. */
+const STALE_AFTER = 12 * 3_600_000;
 
 export type Template = { title: string; exercises: (ExerciseRow & { notes?: string })[] };
 
@@ -77,14 +78,22 @@ export function newDraft(loadTypes: Record<string, LoadType>, template?: Templat
   };
 }
 
-/** Relit un brouillon enregistré (y compris par l'ancienne version de l'app), ou null s'il est illisible ou trop vieux. */
+const lastTouched = (d: Pick<Draft, "startedAt" | "exercises">) => Math.max(d.startedAt, ...d.exercises.flatMap((e) => e.sets.map((s) => s.doneAt ?? 0)));
+
+/** Séance commencée il y a longtemps et jamais enregistrée (on a oublié d'appuyer sur Enregistrer). */
+export const isStale = (d: Draft, now = Date.now()) => now - lastTouched(d) > STALE_AFTER;
+
+/**
+ * Relit un brouillon enregistré (y compris par l'ancienne version de l'app), ou null s'il est illisible.
+ * Un vieux brouillon n'est oublié que s'il ne contient aucune série faite : des séries faites ne disparaissent jamais toutes seules.
+ */
 export function parseDraft(raw: string | null, now = Date.now()): Draft | null {
   if (!raw) return null;
   try {
     const d = JSON.parse(raw) as Partial<Draft>;
     if (!Array.isArray(d.exercises)) return null;
-    const touched = Math.max(d.startedAt ?? 0, ...d.exercises.flatMap((e) => e.sets.map((s) => s.doneAt ?? 0)));
-    if (now - touched > MAX_AGE) return null;
+    const touched = lastTouched({ startedAt: d.startedAt ?? 0, exercises: d.exercises });
+    if (now - touched > STALE_AFTER && !d.exercises.some((e) => e.sets.some((s) => s.done))) return null;
     return {
       id: d.id ?? uid(),
       title: d.title ?? "",

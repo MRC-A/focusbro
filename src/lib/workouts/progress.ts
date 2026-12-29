@@ -1,8 +1,9 @@
+import { bestByLevel, estimated1RM } from "./compare";
 import { isWarmup, normalizeExerciseName } from "./names";
 import type { LoadType } from "./loads";
 import type { ExerciseRow } from "./types";
 
-/** Ce que suit la courbe : charge max, reps max (poids du corps) ou secondes max (gainage). */
+/** Ce que suit la courbe : force estimée (1RM), reps max (poids du corps) ou secondes max (gainage). */
 export type ProgressMetric = "kg" | "reps" | "sec";
 
 export type ProgressPoint = { at: string; value: number; detail: string };
@@ -43,7 +44,7 @@ function metricFor(occurrences: ExerciseRow[]): ProgressMetric {
 
 /**
  * Courbe d'un exercice, une valeur par séance (de la plus ancienne à la plus récente) :
- * - kg : charge la plus lourde de la séance ;
+ * - kg : force estimée (1RM) de la meilleure série, pour que des reps en plus à la même charge comptent ;
  * - reps / sec : meilleure série (le plus de reps ou de secondes).
  */
 export function exerciseProgress(sessions: Session[], key: string): ExerciseProgress | null {
@@ -55,31 +56,30 @@ export function exerciseProgress(sessions: Session[], key: string): ExerciseProg
   // Le type le plus récent décide de la mesure.
   const metric = metricFor([...occ].reverse().map((o) => o.e));
 
-  const points = occ.map(({ at, e }) => {
+  const points = occ.flatMap(({ at, e }): ProgressPoint[] => {
     if (metric === "kg") {
-      const top = Math.max(...e.sets.map((s) => s.weight_kg ?? 0));
-      const reps = Math.max(...e.sets.filter((s) => (s.weight_kg ?? 0) === top).map((s) => s.reps));
-      return { at, value: top, detail: `${num(top)} kg × ${reps}` };
+      // Une séance sans charge n'a pas de force estimée : elle ne fait pas tomber la courbe à zéro.
+      const top = bestByLevel(e.sets.filter((s) => estimated1RM(s) !== null));
+      return top ? [{ at, value: Math.round(estimated1RM(top)! * 10) / 10, detail: `${num(top.weight_kg!)} kg × ${top.reps}` }] : [];
     }
     const best = Math.max(...e.sets.map((s) => s.reps));
-    return { at, value: best, detail: metric === "sec" ? `${best} s` : `${best} reps` };
+    return [{ at, value: best, detail: metric === "sec" ? `${best} s` : `${best} reps` }];
   });
+  if (points.length === 0) return null;
   return { name: occ.at(-1)!.e.name, metric, sessions: occ.length, points };
 }
 
 export const METRIC_LABELS: Record<ProgressMetric, string> = {
-  kg: "Charge max par séance (kg)",
+  kg: "Force estimée sur une répétition (kg)",
   reps: "Meilleure série (répétitions)",
   sec: "Meilleur temps (secondes)",
 };
 
-const UNITS: Record<ProgressMetric, string> = { kg: " kg", reps: " reps", sec: " s" };
-export const unitOf = (m: ProgressMetric) => UNITS[m];
-
-/** Écart entre la première et la dernière séance, prêt à afficher (« +4 kg »). */
+/** Écart entre la première et la dernière séance, prêt à afficher : « +12 % » de force, « +4 reps », « +15 s ». */
 export function trendLabel(p: ExerciseProgress): { delta: number; label: string } {
   if (p.points.length < 2) return { delta: 0, label: "" };
-  const delta = Math.round((p.points.at(-1)!.value - p.points[0].value) * 100) / 100;
+  const [first, last] = [p.points[0].value, p.points.at(-1)!.value];
+  const delta = p.metric === "kg" ? Math.round((last / first - 1) * 100) : last - first;
   if (delta === 0) return { delta, label: "=" };
-  return { delta, label: `${delta > 0 ? "+" : "−"}${num(Math.abs(delta))}${p.metric === "reps" && Math.abs(delta) === 1 ? " rep" : UNITS[p.metric]}` };
+  return { delta, label: `${delta > 0 ? "+" : "−"}${num(Math.abs(delta))}${p.metric === "kg" ? " %" : p.metric === "sec" ? " s" : Math.abs(delta) === 1 ? " rep" : " reps"}` };
 }

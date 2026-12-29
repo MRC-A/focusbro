@@ -1,9 +1,23 @@
 import { isWarmup, normalizeExerciseName } from "./names";
+import { loadTypeOf } from "./loads";
 import type { ExerciseRow, SetRow } from "./types";
 
-/** Volume = somme charge × reps. Les séries au poids du corps comptent 0 kg. */
+/**
+ * Nombre d'haltères soulevés à chaque rep, la charge étant notée par haltère : deux, y compris en unilatéral
+ * (les reps sont notées par bras). Un nom au singulier (« Extension triceps haltère ») désigne un seul haltère.
+ * Même règle dans la fonction SQL `leaderboard`.
+ */
+export function dumbbells(e: Pick<ExerciseRow, "name" | "load_type">): 1 | 2 {
+  if (loadTypeOf(e) !== "halteres") return 1;
+  const name = e.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return /\bhaltere\b/.test(name) && !/halteres\b|unilat/.test(name) ? 1 : 2;
+}
+
+/** Volume = somme charge × reps, les deux haltères comptés. Poids du corps et secondes de gainage comptent 0 kg. */
 export function volume(exercises: ExerciseRow[]): number {
-  return exercises.reduce((t, e) => t + e.sets.reduce((s, x) => s + (x.weight_kg ?? 0) * x.reps, 0), 0);
+  return exercises
+    .filter((e) => e.load_type !== "temps")
+    .reduce((t, e) => t + dumbbells(e) * e.sets.reduce((s, x) => s + (x.weight_kg ?? 0) * x.reps, 0), 0);
 }
 
 export function setCount(exercises: ExerciseRow[]): number {
@@ -43,6 +57,9 @@ const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 /** Niveau d'une série : 1RM estimé si elle est chargée, sinon les reps (ou les secondes). */
 const level = (s: SetRow) => estimated1RM(s) ?? s.reps;
+
+/** Meilleure série par niveau estimé (et non par charge) : 20 kg × 12 passe devant 22 kg × 5. */
+export const bestByLevel = (sets: SetRow[]): SetRow | null => sets.reduce<SetRow | null>((best, s) => (!best || level(s) > level(best) ? s : best), null);
 
 /** Séries de travail : à la charge la plus lourde de la séance. */
 export function topSets(sets: SetRow[]): SetRow[] {

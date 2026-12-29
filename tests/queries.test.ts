@@ -1,9 +1,9 @@
 // Lecture des données : mise en forme de ce que renvoie Supabase.
 import { describe, expect, it, vi } from "vitest";
-import { activityDays, globalFeed, leaderboard, nameOf } from "@/lib/community/queries";
+import { activityDays, globalFeed, leaderboard, nameOf, publicProfiles } from "@/lib/community/queries";
 import { unseenKudos } from "@/lib/community/wall-seen";
 import { getPlan, planInputSchema, planRow, upcomingPlans } from "@/lib/workouts/plans";
-import { getWorkout, lastSetsByExercise, listWorkouts, workoutReport } from "@/lib/workouts/queries";
+import { getWorkout, lastSetsByExercise, listWorkouts, recentMuscu, workoutReport } from "@/lib/workouts/queries";
 import type { WorkoutDetail } from "@/lib/workouts/types";
 import { fakeSupabase, type Query } from "./helpers/supabase";
 
@@ -74,6 +74,24 @@ describe("séances", () => {
     const { db, supabase } = client();
     await listWorkouts(supabase, { userId: "u", category: "cardio", since: new Date("2026-12-01T00:00:00Z") });
     expect(db.queries[0].filters).toEqual({ user_id: "u", category: "cardio", "performed_at gte": "2026-12-01T00:00:00.000Z" });
+  });
+
+  it("s'arrête si la base ne répond pas, au lieu d'afficher une app vide", async () => {
+    const down = () => {
+      const { db, supabase } = client(() => ({ error: { code: "503", message: "down" } }));
+      db.rpc.mockResolvedValue({ data: null, error: { code: "503", message: "down" } });
+      return supabase;
+    };
+    const reads = [
+      listWorkouts(down(), { userId: "u" }),
+      recentMuscu(down(), { userId: "u" }),
+      getPlan(down(), "p"),
+      upcomingPlans(down(), { userId: "u" }),
+      leaderboard(down(), new Date(0)),
+      publicProfiles(down()),
+      globalFeed(down(), { userId: "u", people: [] }),
+    ];
+    expect((await Promise.allSettled(reads)).map((r) => r.status)).toEqual(reads.map(() => "rejected"));
   });
 
   it("retient la dernière fois de chaque exercice, malgré une séance vide", () => {

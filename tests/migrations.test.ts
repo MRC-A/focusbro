@@ -187,8 +187,8 @@ describe("communauté (classement global, sans amis)", () => {
        from public.leaderboard(now() - interval '1 day') order by user_id`,
     );
     expect(board).toEqual([
-      // Pecs : 8 × 24 + 6 × 26 = 348 kg (les pompes au poids du corps ne comptent pas).
-      { user_id: ALEX, active_days: 1, sessions: 2, minutes: 0, km: 8.4, tonnage_kg: 348, is_me: false },
+      // Pecs : 2 haltères × (8 × 24 + 6 × 26) = 696 kg (les pompes au poids du corps ne comptent pas).
+      { user_id: ALEX, active_days: 1, sessions: 2, minutes: 0, km: 8.4, tonnage_kg: 696, is_me: false },
       { user_id: SARAH, active_days: 1, sessions: 1, minutes: 40, km: 7.5, tonnage_kg: 0, is_me: false },
       { user_id: TOM, active_days: 0, sessions: 0, minutes: 0, km: 0, tonnage_kg: 0, is_me: true },
     ]);

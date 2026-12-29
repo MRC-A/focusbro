@@ -10,6 +10,7 @@ import { armSound, defaultRest, useWakeLock } from "@/lib/session-device";
 import { LOAD_LABELS, LOAD_TYPES, type Equipment, type LoadType } from "@/lib/workouts/loads";
 import { isWarmup, normalizeExerciseName } from "@/lib/workouts/names";
 import {
+  isStale,
   mountedPlates,
   newDraft,
   newExercise,
@@ -70,14 +71,14 @@ export function SessionPlayer(props: Props) {
     return (
       <div className="flex min-h-dvh flex-col justify-center gap-5">
         <div>
-          <h1 className="font-display text-[28px] font-extrabold leading-tight">Tu as déjà une séance en cours</h1>
+          <h1 className="font-display text-[28px] font-extrabold leading-tight">{isStale(draft) ? "Tu as une séance à enregistrer" : "Tu as déjà une séance en cours"}</h1>
           <p className="mt-2 text-muted">
             {draft.title || "Séance muscu"}, {done} série{done > 1 ? "s" : ""} faite{done > 1 ? "s" : ""}. Elle n&apos;est pas encore enregistrée.
           </p>
         </div>
         <div className="flex flex-col gap-2">
           <button type="button" onClick={() => setConflict(false)} className={buttonClass.primary}>
-            La reprendre
+            {isStale(draft) ? "Vérifier et enregistrer" : "La reprendre"}
           </button>
           <button
             type="button"
@@ -99,7 +100,8 @@ export function SessionPlayer(props: Props) {
 function Player({ draft, lastSets, knownExercises, loadTypes, equipment }: Props & { draft: Draft }) {
   const router = useRouter();
   const [sheet, setSheet] = useState<"programme" | "add" | "replace" | "options" | null>(null);
-  const [finishing, setFinishing] = useState(false);
+  // Séance oubliée depuis hier ou plus : on ouvre directement l'enregistrement.
+  const [finishing, setFinishing] = useState(() => progressOf(draft).done > 0 && isStale(draft));
   const [leaving, setLeaving] = useState(false);
   /** Série choisie à la main ; sinon la première pas encore faite. */
   const [picked, setPicked] = useState<number | null>(null);

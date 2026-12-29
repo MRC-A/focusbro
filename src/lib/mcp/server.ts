@@ -285,7 +285,9 @@ export function createMcpServer(ctx: Ctx) {
       }
       const { data: id, error } = await ctx.supabase.rpc("save_workout", { payload: parsed.data });
       if (error || !id) return fail(`Enregistrement impossible : ${error?.message ?? "erreur inconnue"}`);
-      return text({ enregistree: true, ...(await report(ctx, id)) });
+      // La séance est enregistrée : un bilan illisible ne doit pas passer pour un échec, sinon Claude la renverrait.
+      const bilan = await report(ctx, id).catch(() => ({ id, bilan: "indisponible pour l'instant, ne renvoie pas la séance" }));
+      return text({ enregistree: true, ...bilan });
     },
   );
 

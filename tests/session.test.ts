@@ -5,6 +5,7 @@ import { plateDiff } from "@/lib/workouts/loads";
 import { normalizeExerciseName } from "@/lib/workouts/names";
 import {
   completedExercises,
+  isStale,
   measuredMinutes,
   newDraft,
   nextExercise,
@@ -108,11 +109,18 @@ describe("séance en cours", () => {
     d.exercises[1].sets[0] = { ...d.exercises[1].sets[0], done: true, doneAt: d.startedAt + 52 * 60_000 };
     expect(measuredMinutes(d)).toBe(52);
   });
-  it("relit un brouillon, oublie un vieux ou un illisible", () => {
+  it("relit un brouillon, oublie un vieux jamais commencé ou un illisible", () => {
     const d = draft();
     expect(parseDraft(JSON.stringify(d))).toMatchObject({ id: d.id, title: "Dos" });
     expect(parseDraft(JSON.stringify(d), Date.now() + 5 * 86_400_000)).toBeNull();
     expect(parseDraft("{")).toBeNull();
+  });
+  it("ne perd jamais des séries faites, même plusieurs jours après", () => {
+    const d = draft();
+    d.exercises[0].sets[0] = { ...d.exercises[0].sets[0], done: true, doneAt: d.startedAt };
+    const later = d.startedAt + 5 * 86_400_000;
+    expect(parseDraft(JSON.stringify(d), later)).toMatchObject({ id: d.id });
+    expect([isStale(d, d.startedAt + 11 * 3_600_000), isStale(d, later)]).toEqual([false, true]);
   });
 
   it("un brouillon de la version précédente, avec consignes, est conservé", () => {

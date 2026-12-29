@@ -111,7 +111,7 @@ describe("tendances", () => {
   it("écart entre la première et la dernière séance", () => {
     const at = (day: number, set: ReturnType<typeof kg>) => ({ performed_at: `2026-12-0${day}T10:00:00Z`, exercises: [{ name: "Curl", sets: [set] }] });
     const trend = (...sets: ReturnType<typeof kg>[]) => trendLabel(exerciseProgress(sets.map((s, i) => at(i + 1, s)), "curl")!).label;
-    expect([trend(kg(10, 8)), trend(kg(10, 8), kg(12.5, 8)), trend(kg(null, 9), kg(null, 8)), trend(kg(10, 8), kg(10, 9))]).toEqual(["", "+2,5 kg", "−1 rep", "="]);
+    expect([trend(kg(10, 8)), trend(kg(10, 8), kg(12.5, 8)), trend(kg(null, 9), kg(null, 8)), trend(kg(20, 8), kg(20, 12)), trend(kg(10, 8), kg(10, 8)), trend(kg(10, 8), kg(null, 8), kg(12.5, 8))]).toEqual(["", "+24 %", "−1 rep", "+11 %", "=", "+24 %"]);
   });
 
   it("régularité : dit franchement quand ça baisse", () => {

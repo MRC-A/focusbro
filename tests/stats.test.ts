@@ -38,6 +38,9 @@ describe("comparaison d'exercice", () => {
   });
   it("volume et 1RM", () => {
     expect(volume([{ name: "a", sets: [{ reps: 10, weight_kg: 20 }, { reps: 10, weight_kg: null }] }])).toBe(200);
+    const vol = (name: string, load_type?: "halteres" | "temps") => volume([{ name, load_type, sets: [{ reps: 10, weight_kg: 24 }] }]);
+    expect(["Développé couché haltères", "Rowing unilatéral haltère", "Extension triceps haltère", "Rowing barre"].map((n) => vol(n))).toEqual([480, 480, 240, 240]);
+    expect([vol("Curl marteau", "halteres"), vol("Gainage lesté", "temps")]).toEqual([480, 0]);
     expect(estimated1RM({ reps: 6, weight_kg: 28 })).toBeCloseTo(33.6);
   });
 });
@@ -168,12 +171,12 @@ describe("courbes de progression par exercice", () => {
     ]);
   });
 
-  it("suit la charge max pour un exercice chargé", () => {
+  it("suit la force estimée d'un exercice chargé : des reps en plus comptent", () => {
     const p = exerciseProgress(sessions, "rowing barre")!;
     expect(p.metric).toBe("kg");
     expect(p.points.map((x) => [x.value, x.detail])).toEqual([
-      [32.7, "32,7 kg × 8"],
-      [32.7, "32,7 kg × 10"],
+      [41.4, "32,7 kg × 8"],
+      [43.6, "32,7 kg × 10"],
     ]);
   });
 
