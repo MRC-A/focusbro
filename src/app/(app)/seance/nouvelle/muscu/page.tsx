@@ -35,7 +35,7 @@ export default async function MuscuPage({ searchParams }: { searchParams: Promis
     }
   const knownExercises = [...new Map(recent.flatMap((w) => w.exercises).map((e) => [normalizeExerciseName(e.name), e.name]).reverse() as [string, string][]).values()].reverse();
   const source = planned
-    ? { title: planned.title, notes: planned.notes, exercises: planned.exercises }
+    ? { title: planned.title, exercises: planned.exercises }
     : from && from.category === "muscu"
       ? { title: from.title, exercises: from.exercises.map(({ name, sets, load_type }) => ({ name, sets, load_type })) }
       : undefined;

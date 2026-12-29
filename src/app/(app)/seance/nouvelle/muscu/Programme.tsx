@@ -39,7 +39,6 @@ export function Programme({
       title="Programme"
       sub={`${done} série${done > 1 ? "s" : ""} sur ${total}`}
     >
-      {draft.planNotes && <p className="mb-3 whitespace-pre-line rounded-control bg-raised p-3 text-[15px] text-muted">{draft.planNotes}</p>}
       <ol>
         {draft.exercises.map((e, i) => {
           const d = e.sets.filter((s) => s.done).length;

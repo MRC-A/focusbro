@@ -114,6 +114,13 @@ describe("séance en cours", () => {
     expect(parseDraft(JSON.stringify(d), Date.now() + 5 * 86_400_000)).toBeNull();
     expect(parseDraft("{")).toBeNull();
   });
+
+  it("un brouillon de la version précédente, avec consignes, est conservé", () => {
+    const now = Date.now();
+    const old = { id: "a", title: "Dos et Triceps", startedAt: now - 5 * 3_600_000, current: 1, planId: "p", planNotes: "Environ 40 min", resting: null,
+      exercises: [{ key: "1", name: "Rowing barre", loadType: "barre", sets: [{ kg: "28,7", reps: "10", done: true, doneAt: now - 1000 }] }, { key: "2", name: "Tractions", loadType: "pdc", hint: "x", sets: [{ kg: "", reps: "6", done: false }] }] };
+    expect(parseDraft(JSON.stringify(old), now)).toMatchObject({ id: "a", title: old.title, planId: "p", current: 1, startedAt: old.startedAt, exercises: old.exercises });
+  });
 });
 
 describe("suggestion du jour", () => {
