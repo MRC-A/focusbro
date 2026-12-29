@@ -24,7 +24,6 @@ export type Draft = {
   /** Exercice affiché. */
   current: number;
   planId?: string;
-  planNotes?: string;
   notes?: string;
   rpe?: number | null;
   /** Repos en cours : heure de fin, pour rester juste même si l'app passe en arrière-plan. */
@@ -35,7 +34,7 @@ export const DRAFT_KEY = "focusbro:brouillon-muscu";
 export const DEFAULT_REST = 90;
 const MAX_AGE = 12 * 3_600_000;
 
-export type Template = { title: string; notes?: string; exercises: (ExerciseRow & { notes?: string })[] };
+export type Template = { title: string; exercises: (ExerciseRow & { notes?: string })[] };
 
 const uid = () => globalThis.crypto.randomUUID();
 export const fmtInput = (n: number | null) => (n === null ? "" : String(n).replace(".", ","));
@@ -67,7 +66,6 @@ export function newDraft(loadTypes: Record<string, LoadType>, template?: Templat
     startedAt: Date.now(),
     current: 0,
     planId,
-    planNotes: template?.notes || undefined,
     exercises: (template?.exercises ?? []).map((e) => ({
       key: uid(),
       name: e.name,
@@ -92,7 +90,6 @@ export function parseDraft(raw: string | null, now = Date.now()): Draft | null {
       title: d.title ?? "",
       startedAt: d.startedAt ?? now,
       planId: d.planId,
-      planNotes: d.planNotes,
       notes: d.notes,
       rpe: d.rpe,
       resting: d.resting ?? null,
