@@ -3,9 +3,7 @@
 import { useMemo, useState } from "react";
 import { Sheet } from "@/components/Sheet";
 import { Icon } from "@/components/ui";
-import { formatSets } from "@/lib/workouts/compare";
 import { COMMON_EXERCISES, isWarmup, normalizeExerciseName } from "@/lib/workouts/names";
-import type { SetRow } from "@/lib/workouts/types";
 
 /** Choisir un exercice : les tiens d'abord, puis les classiques, ou un nom libre. */
 export function AddExercise({
@@ -13,14 +11,12 @@ export function AddExercise({
   onClose,
   onPick,
   known,
-  lastSets,
   title = "Ajouter un exercice",
 }: {
   open: boolean;
   onClose: () => void;
   onPick: (name: string) => void;
   known: string[];
-  lastSets: Record<string, SetRow[]>;
   title?: string;
 }) {
   const [query, setQuery] = useState("");
@@ -68,17 +64,13 @@ export function AddExercise({
             </button>
           </li>
         )}
-        {matches.map((n) => {
-          const last = lastSets[normalizeExerciseName(n)];
-          return (
-            <li key={n} className="border-t border-raised first:border-t-0">
-              <button type="button" onClick={() => pick(n)} className="press flex min-h-14 w-full flex-col justify-center py-2 text-left">
-                <span className="font-semibold">{n}</span>
-                {last && <span className="text-sm text-faint">{formatSets(last)}</span>}
-              </button>
-            </li>
-          );
-        })}
+        {matches.map((n) => (
+          <li key={n} className="border-t border-raised first:border-t-0">
+            <button type="button" onClick={() => pick(n)} className="press flex min-h-14 w-full items-center py-2 text-left font-semibold">
+              {n}
+            </button>
+          </li>
+        ))}
       </ul>
     </Sheet>
   );
