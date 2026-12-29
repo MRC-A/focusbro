@@ -17,7 +17,7 @@ const client = (reply?: (q: Query) => { data?: unknown; error?: unknown }) => {
 
 describe("séances", () => {
   it("remet exercices et séries dans l'ordre, charges en nombres", async () => {
-    const { supabase } = client(() => ({
+    const { db, supabase } = client(() => ({
       data: {
         id: "w",
         distance_km: "8.200",
@@ -27,7 +27,6 @@ describe("séances", () => {
             name: "Rowing barre",
             position: 0,
             load_type: "barre",
-            notes: "dos plat",
             exercise_sets: [
               { reps: 8, weight_kg: "32.70", rpe: 8, position: 1 },
               { reps: 10, weight_kg: "28.70", rpe: null, position: 0 },
@@ -36,15 +35,39 @@ describe("séances", () => {
         ],
       },
     }));
+    db.rpc.mockResolvedValue({ data: [{ notes: "forme moyenne", avg_hr: 120, exercise_notes: { "0": "dos plat" } }], error: null });
     expect(await getWorkout(supabase, "w")).toEqual({
       id: "w",
       distance_km: 8.2,
+      notes: "forme moyenne",
+      avg_hr: 120,
       exercises: [
         { name: "Rowing barre", load_type: "barre", notes: "dos plat", sets: [{ reps: 10, weight_kg: 28.7 }, { reps: 8, weight_kg: 32.7, rpe: 8 }] },
         { name: "Pompes", load_type: null, sets: [{ reps: 15, weight_kg: null }] },
       ],
     });
     expect(await getWorkout(client().supabase, "absente")).toBeNull();
+  });
+
+  it("laisse vides les champs privés de la séance d'un autre", async () => {
+    const { supabase } = client(() => ({ data: { id: "w", distance_km: null, workout_exercises: [] } }));
+    expect(await getWorkout(supabase, "w")).toMatchObject({ notes: "", avg_hr: null });
+  });
+
+  it("s'arrête si les notes ne peuvent pas être lues, pour ne pas les effacer en corrigeant", async () => {
+    const { db, supabase } = client(() => ({ data: { id: "w", distance_km: null, workout_exercises: [] } }));
+    db.rpc.mockResolvedValue({ data: null, error: { code: "57014", message: "timeout" } });
+    await expect(getWorkout(supabase, "w")).rejects.toThrow(/private_fields 57014/);
+  });
+
+  it("avant la migration, lit les colonnes mais seulement pour ses propres séances", async () => {
+    const old = (me: string) => {
+      const db = fakeSupabase(() => ({ data: { id: "w", user_id: "u", distance_km: null, notes: "perso", avg_hr: 150, workout_exercises: [] } }));
+      db.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "absente" } });
+      return Object.assign(db, { auth: { getClaims: async () => ({ data: { claims: { sub: me } } }) } }) as never;
+    };
+    expect(await getWorkout(old("u"), "w")).toMatchObject({ notes: "perso", avg_hr: 150 });
+    expect(await getWorkout(old("autre"), "w")).toMatchObject({ notes: "", avg_hr: null });
   });
 
   it("ne liste que les séances de la personne demandée", async () => {
