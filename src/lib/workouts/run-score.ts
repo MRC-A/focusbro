@@ -5,7 +5,7 @@ export const SCORE_MIN_KM = 3;
 
 type Run = Pick<WorkoutSummary, "cardio_type" | "duration_min" | "distance_km" | "elevation_m">;
 
-/** Course assez longue pour être notée, qu'on connaisse son dénivelé ou non. */
+/** Course assez longue pour être comparée, qu'on connaisse son dénivelé ou non. */
 export const isScorable = (w: Run) => w.cardio_type === "course" && Boolean(w.duration_min) && (w.distance_km ?? 0) >= SCORE_MIN_KM;
 
 /**
@@ -20,24 +20,24 @@ const DISTANCE_POWER = 1.07;
 const KM_PER_100M_UP = 0.65;
 
 /**
- * Score d'une course, plus haut = mieux. 100 points = 10 km plat en 50 min.
- * C'est une note pour comparer ses courses, pas une prédiction de chrono.
- * Sans dénivelé connu, pas de score : le supposer nul fausserait les comparaisons.
+ * Temps estimé sur 10 km plat, en minutes, pour un effort égal : plus bas = mieux.
+ * La durée est enregistrée à la minute : à afficher sans les secondes.
+ * Sans dénivelé connu, pas d'estimation : le supposer nul fausserait les comparaisons.
  */
-export function runScore(w: Run): number | null {
+export function flat10kMinutes(w: Run): number | null {
   if (!isScorable(w) || w.elevation_m === null) return null;
   const km = w.distance_km! + (w.elevation_m / 100) * KM_PER_100M_UP;
-  return (100 * 50 * (km / 10) ** DISTANCE_POWER) / w.duration_min!;
+  return w.duration_min! * (10 / km) ** DISTANCE_POWER;
 }
 
-/** Courses notées, la meilleure d'abord. */
-export function rankRuns<T extends Run>(workouts: T[]): (T & { score: number })[] {
+/** Courses comparables, la meilleure d'abord. */
+export function rankRuns<T extends Run>(workouts: T[]): (T & { flat10k: number })[] {
   return workouts
     .flatMap((w) => {
-      const score = runScore(w);
-      return score === null ? [] : [{ ...w, score }];
+      const flat10k = flat10kMinutes(w);
+      return flat10k === null ? [] : [{ ...w, flat10k }];
     })
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => a.flat10k - b.flat10k);
 }
 
 /** Une course au milieu de ses voisines au classement : `size` courses, elle comprise, ou moins s'il n'y en a pas assez. */
