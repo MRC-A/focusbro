@@ -12,7 +12,8 @@ import { createClient, getUserId } from "@/lib/supabase/server";
 import { nextTimeAdvice, pace, speed } from "@/lib/workouts/advice";
 import { fmt, formatSets, setCount, volume, type Verdict } from "@/lib/workouts/compare";
 import { loadTypeOf, parseEquipment } from "@/lib/workouts/loads";
-import { getWorkout, workoutReport } from "@/lib/workouts/queries";
+import { getWorkout, listWorkouts, workoutReport } from "@/lib/workouts/queries";
+import { isScorable, rankRuns } from "@/lib/workouts/run-score";
 import { CARDIO_LABELS } from "@/lib/workouts/schema";
 import { deleteWorkout } from "../actions";
 
@@ -52,6 +53,10 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
   const isMuscu = w.category === "muscu";
   const report = await workoutReport(supabase, w);
   const equipment = mine ? parseEquipment(me?.equipment) : null;
+  // Score de course : visible par l'auteur seulement.
+  const scorable = mine && isScorable(w);
+  const ranked = scorable && w.elevation_m !== null ? rankRuns(await listWorkouts(supabase, { userId, category: "cardio", limit: 1000 })) : [];
+  const rank = ranked.findIndex((r) => r.id === w.id);
   const effort = effortOf(w.rpe);
   const author = mine ? null : nameOf(people, w.user_id);
   const type = CARDIO_LABELS[w.cardio_type ?? "autre"];
@@ -109,6 +114,25 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
           ))}
         </dl>
       </section>
+
+      {rank >= 0 && (
+        <section aria-labelledby="score-title" className="rounded-card bg-surface p-4">
+          <h2 id="score-title" className="text-[15px] text-muted">
+            Équivalent 10 km plat
+          </h2>
+          <p className="font-display text-[34px] font-extrabold leading-tight tabular-nums text-cardio">{formatMinutes(Math.round(ranked[rank].score))}</p>
+          {ranked.length > 1 && (
+            <p className="text-[15px] text-muted">
+              {rank === 0 ? "Ta meilleure course" : `Ta ${rank + 1}e meilleure course`} sur {ranked.length}
+            </p>
+          )}
+        </section>
+      )}
+      {scorable && w.elevation_m === null && (
+        <Link href={`/seance/${w.id}/modifier`} className="press rounded-card bg-surface p-4 text-[15px] text-muted">
+          <b className="font-semibold text-ink">Ajoute le dénivelé</b> pour comparer cette course aux autres.
+        </Link>
+      )}
 
       {isMuscu && (
         <ul className="flex flex-col">

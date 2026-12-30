@@ -32,6 +32,7 @@ export function CardioForm({ order, initial, planId, editId }: { order: CardioTy
   const [type, setType] = useState(initial.type);
   const [duration, setDuration] = useState(str(initial.duration_min));
   const [distance, setDistance] = useState(str(initial.distance_km));
+  const [elevation, setElevation] = useState(str(initial.elevation_m));
   const [rpe, setRpe] = useState<number | null>(initial.rpe ?? null);
   const [allTypes, setAllTypes] = useState(false);
   const [when, setWhen] = useState(() => toLocalInput(initial.performed_at ? new Date(initial.performed_at) : new Date()));
@@ -45,7 +46,7 @@ export function CardioForm({ order, initial, planId, editId }: { order: CardioTy
   const km = withDistance ? parseDecimal(distance) : null;
   const rate = type === "velo" ? speed(min, km) : pace(min, km);
   const visible = allTypes ? order : [...new Set([...order.slice(0, 3), type])];
-  const more = Boolean(initial.title || initial.notes || initial.elevation_m || initial.avg_hr);
+  const more = Boolean(initial.title || initial.notes || (initial.elevation_m && initial.type !== "course") || initial.avg_hr);
 
   function submit(form: FormData) {
     setError(null);
@@ -54,6 +55,7 @@ export function CardioForm({ order, initial, planId, editId }: { order: CardioTy
       const n = parseDecimal(get(k));
       return n === null ? null : Math.round(n);
     };
+    const climb = parseDecimal(elevation);
     if (!min) return setError("Indique au moins la durée.");
     const input = {
       category: "cardio" as const,
@@ -62,7 +64,7 @@ export function CardioForm({ order, initial, planId, editId }: { order: CardioTy
       performed_at: fromLocalInput(when),
       duration_min: Math.round(min),
       distance_km: km,
-      elevation_m: WITH_ELEVATION.includes(type) ? int("elevation_m") : null,
+      elevation_m: WITH_ELEVATION.includes(type) ? (climb === null ? null : Math.round(climb)) : null,
       avg_hr: int("avg_hr"),
       rpe,
       notes: get("notes") || undefined,
@@ -77,6 +79,13 @@ export function CardioForm({ order, initial, planId, editId }: { order: CardioTy
       }
     });
   }
+
+  // En course, le dénivelé sert au score : il est à côté de la distance plutôt que replié.
+  const elevationField = (
+    <Field label="Dénivelé + (m)" id="elevation_m">
+      <input id="elevation_m" inputMode="numeric" value={elevation} onChange={(e) => setElevation(e.target.value)} className={inputClass} />
+    </Field>
+  );
 
   return (
     <form
@@ -130,6 +139,8 @@ export function CardioForm({ order, initial, planId, editId }: { order: CardioTy
         )}
       </div>
 
+      {type === "course" && elevationField}
+
       <EffortInput value={rpe} onChange={setRpe} />
 
       <Field label="Quand" id="performed_at">
@@ -138,7 +149,7 @@ export function CardioForm({ order, initial, planId, editId }: { order: CardioTy
 
       <details open={more || undefined} className="group">
         <summary className="press flex h-11 cursor-pointer list-none items-center text-[15px] font-semibold text-muted [&::-webkit-details-marker]:hidden">
-          Titre, notes{WITH_ELEVATION.includes(type) ? ", dénivelé" : ""}, fréquence cardiaque
+          Titre, notes{WITH_ELEVATION.includes(type) && type !== "course" ? ", dénivelé" : ""}, fréquence cardiaque
         </summary>
         <div className="mt-2 flex flex-col gap-4">
           <Field label="Titre" id="title">
@@ -148,11 +159,7 @@ export function CardioForm({ order, initial, planId, editId }: { order: CardioTy
             <textarea id="notes" name="notes" rows={2} defaultValue={initial.notes} placeholder="Ex. : jambes lourdes, bon rythme" className={`${inputClass} h-auto py-3`} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            {WITH_ELEVATION.includes(type) && (
-              <Field label="Dénivelé + (m)" id="elevation_m">
-                <input id="elevation_m" name="elevation_m" inputMode="numeric" defaultValue={str(initial.elevation_m)} className={inputClass} />
-              </Field>
-            )}
+            {WITH_ELEVATION.includes(type) && type !== "course" && elevationField}
             <Field label="FC moyenne" id="avg_hr">
               <input id="avg_hr" name="avg_hr" inputMode="numeric" defaultValue={str(initial.avg_hr)} className={inputClass} />
             </Field>

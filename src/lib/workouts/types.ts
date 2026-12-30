@@ -12,12 +12,12 @@ export type WorkoutSummary = {
   performed_at: string;
   duration_min: number | null;
   distance_km: number | null;
+  elevation_m: number | null;
   rpe: number | null;
 };
 
 export type WorkoutDetail = WorkoutSummary & {
   user_id: string;
-  elevation_m: number | null;
   avg_hr: number | null;
   notes: string;
   source: "manuel" | "claude" | "strava";

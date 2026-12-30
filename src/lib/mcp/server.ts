@@ -6,6 +6,7 @@ import { nextTimeAdvice } from "@/lib/workouts/advice";
 import { getWorkout, listWorkouts, recentMuscu, workoutReport, type Supabase } from "@/lib/workouts/queries";
 import { CARDIO_TYPES, workoutInputSchema } from "@/lib/workouts/schema";
 import { LOAD_TYPES, describeEquipment, equipmentSchema, feasibleLoads, loadTypeOf, parseEquipment } from "@/lib/workouts/loads";
+import { runScore } from "@/lib/workouts/run-score";
 import { streakWeeks } from "@/lib/workouts/stats";
 import { startOfWeek } from "@/lib/workouts/week";
 import type { WorkoutDetail } from "@/lib/workouts/types";
@@ -22,6 +23,7 @@ const fail = (message: string) => ({ content: [{ type: "text" as const, text: me
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 
 function summarize(w: WorkoutDetail) {
+  const score = runScore(w);
   const base = {
     id: w.id,
     categorie: w.category,
@@ -40,6 +42,7 @@ function summarize(w: WorkoutDetail) {
       denivele_m: w.elevation_m,
       fc_moy: w.avg_hr,
       allure: pace(w.duration_min, w.distance_km),
+      equivalent_10km_plat_min: score === null ? undefined : round(score),
     };
   }
   return {
@@ -97,7 +100,8 @@ export function createMcpServer(ctx: Ctx) {
         "(course, padel, foot, vélo…). Les jours de repos ne sont jamais enregistrés. Avant de dire « progrès » ou « recul », " +
         "appuie-toi sur le champ `comparaison` renvoyé par enregistrer_seance ou bilan_seance. Pour importer des sorties Strava, " +
         "lis-les avec le connecteur Strava puis utilise importer_sorties_strava (sans doublon grâce à l'ID Strava). " +
-        "Strava ne sert qu'à remplir les métriques de FocusBro : date, sport, durée et distance (l'allure en découle). " +
+        "Strava ne sert qu'à remplir les métriques de FocusBro : date, sport, durée, distance et dénivelé positif (l'allure et le score de course en découlent). " +
+        "Pour comparer des courses différentes, utilise `equivalent_10km_plat_min` de bilan_seance : temps équivalent sur 10 km plat, plus bas = mieux, à partir de 3 km. " +
         "Si l'utilisateur envoie une capture d'écran d'un récap (Strava ou autre), lis-y ces valeurs, montre-les-lui, puis utilise enregistrer_seance. " +
         "Pour préparer une séance à l'avance, regarde d'abord l'historique (historique_exercice, lister_seances) et le matériel (profil_et_semaine → materiel), " +
         "ne propose que des charges faisables avec ses disques, propose la séance à l'utilisateur, " +
@@ -161,7 +165,7 @@ export function createMcpServer(ctx: Ctx) {
     "lister_seances",
     {
       title: "Lister les séances",
-      description: "Séances des N derniers jours, les plus récentes d'abord (résumé : catégorie, type, titre, date, durée, distance, RPE).",
+      description: "Séances des N derniers jours, les plus récentes d'abord (résumé : catégorie, type, titre, date, durée, distance, dénivelé, RPE).",
       inputSchema: {
         jours: z.number().int().min(1).max(730).default(30).describe("Nombre de jours en arrière"),
         categorie: z.enum(["muscu", "cardio"]).optional(),
@@ -296,7 +300,7 @@ export function createMcpServer(ctx: Ctx) {
     {
       title: "Importer des sorties Strava",
       description:
-        "Ajoute des activités lues avec le connecteur Strava comme séances Cardio. Seules la date, le sport, la durée et la distance sont gardées (l'allure en découle) : n'envoie rien d'autre. L'ID Strava évite les doublons : une activité déjà importée est mise à jour, pas dupliquée. " +
+        "Ajoute des activités lues avec le connecteur Strava comme séances Cardio. Seules la date, le sport, la durée, la distance et le dénivelé positif sont gardés : n'envoie rien d'autre. Donne toujours le dénivelé des courses, il sert au score. L'ID Strava évite les doublons : une activité déjà importée voit ces valeurs mises à jour, sans toucher au titre, aux notes ni au ressenti. " +
         `Correspondance des sports Strava : ${CARDIO_HELP} Les séances de musculation Strava ne passent pas par ici : utilise enregistrer_seance avec le détail des séries.`,
       inputSchema: {
         sorties: z
@@ -307,6 +311,7 @@ export function createMcpServer(ctx: Ctx) {
               date: z.iso.datetime({ offset: true }),
               duree_min: z.number().min(0).max(1440).describe("Temps de déplacement en minutes"),
               distance_km: z.number().min(0).max(1000).optional(),
+              denivele_m: z.number().min(0).max(20000).optional().describe("Dénivelé positif en mètres (elevation_gain)"),
             }),
           )
           .min(1)
@@ -315,13 +320,14 @@ export function createMcpServer(ctx: Ctx) {
     },
     async ({ sorties }) => {
       const ids = sorties.map((s) => s.strava_id);
-      const { data: existing } = await ctx.supabase
+      const { data: existing, error: readError } = await ctx.supabase
         .from("workouts")
-        .select("external_id")
+        .select("id, external_id")
         .eq("user_id", ctx.userId)
         .eq("source", "strava")
         .in("external_id", ids);
-      const known = new Set((existing ?? []).map((e) => e.external_id));
+      if (readError) return fail(`Import impossible : ${readError.message}`);
+      const known = new Map((existing ?? []).map((e) => [e.external_id, e.id]));
       const results = [];
       for (const s of sorties) {
         const payload = {
@@ -330,6 +336,7 @@ export function createMcpServer(ctx: Ctx) {
           performed_at: s.date,
           duration_min: Math.round(s.duree_min),
           distance_km: s.distance_km,
+          elevation_m: s.denivele_m === undefined ? undefined : Math.round(s.denivele_m),
           source: "strava" as const,
           external_id: s.strava_id,
         };
@@ -338,7 +345,19 @@ export function createMcpServer(ctx: Ctx) {
           results.push({ strava_id: s.strava_id, statut: "refusee", raison: parsed.error.issues[0]?.message });
           continue;
         }
-        const { data: id, error } = await ctx.supabase.rpc("save_workout", { payload: parsed.data });
+        // Déjà importée : on ne change que les valeurs reçues, save_workout effacerait titre, notes et ressenti.
+        const knownId = known.get(s.strava_id);
+        const { cardio_type, performed_at, duration_min, distance_km, elevation_m } = payload;
+        const { data: id, error } = knownId
+          ? {
+              data: knownId,
+              error: (await ctx.supabase
+                .from("workouts")
+                .update({ cardio_type, performed_at, duration_min, ...(distance_km !== undefined && { distance_km }), ...(elevation_m !== undefined && { elevation_m }) })
+                .eq("id", knownId)
+                .eq("user_id", ctx.userId)).error,
+            }
+          : await ctx.supabase.rpc("save_workout", { payload: parsed.data });
         results.push(
           error
             ? { strava_id: s.strava_id, statut: "erreur", raison: error.message }

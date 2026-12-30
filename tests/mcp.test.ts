@@ -1,3 +1,4 @@
+import { fakeSupabase } from "./helpers/supabase";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it, vi } from "vitest";
@@ -173,7 +174,7 @@ describe("serveur MCP", () => {
     expect(body.charges_par_haltere).toBe("2 à 42 kg (21 charges possibles)");
   });
 
-  it("ne garde que date, sport, durée et distance des sorties Strava", async () => {
+  it("ne garde que date, sport, durée, distance et dénivelé des sorties Strava", async () => {
     const { createMcpServer } = await import("@/lib/mcp/server");
     const rpc = vi.fn().mockResolvedValue({ data: "id-1", error: null });
     const chain = { select: () => chain, eq: () => chain, in: async () => ({ data: [] }) };
@@ -185,7 +186,7 @@ describe("serveur MCP", () => {
       name: "importer_sorties_strava",
       arguments: {
         sorties: [
-          { strava_id: 42, type_cardio: "course", date: "2026-12-16T18:00:00+01:00", duree_min: 41.6, distance_km: 8.1, fc_moy: 162, titre: "Footing" },
+          { strava_id: 42, type_cardio: "course", date: "2026-12-16T18:00:00+01:00", duree_min: 41.6, distance_km: 8.1, denivele_m: 108.7, fc_moy: 162, titre: "Footing" },
         ],
       },
     });
@@ -196,8 +197,27 @@ describe("serveur MCP", () => {
       performed_at: "2026-12-16T18:00:00+01:00",
       duration_min: 42,
       distance_km: 8.1,
+      elevation_m: 109,
       source: "strava",
       external_id: "42",
+    });
+  });
+
+  it("complète une sortie déjà importée sans toucher au reste", async () => {
+    const { createMcpServer } = await import("@/lib/mcp/server");
+    const db = fakeSupabase((q) => (q.action === "select" ? { data: [{ id: "w-1", external_id: "42" }] } : {}));
+    const server = createMcpServer({ supabase: db as never, userId: "u", appUrl: "https://app.test" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const sortie = { strava_id: 42, type_cardio: "course", date: "2026-12-16T18:00:00+01:00", duree_min: 41.6, denivele_m: 0 };
+    await client.callTool({ name: "importer_sorties_strava", arguments: { sorties: [sortie] } });
+    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.queries.at(-1)).toEqual({
+      table: "workouts",
+      action: "update",
+      filters: { id: "w-1", user_id: "u" },
+      values: { cardio_type: "course", performed_at: sortie.date, duration_min: 42, elevation_m: 0 },
     });
   });
 
