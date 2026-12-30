@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Legend } from "@/components/ActivityCalendar";
 import { MuscleSplit, parseSplitPeriod, SPLIT_PERIODS } from "@/components/MuscleSplit";
 import { Sparkline } from "@/components/ProgressChart";
+import { RunScoreChart, type ScorePoint } from "@/components/RunScoreChart";
 import { buttonClass, PageTitle, SectionTitle, Segmented } from "@/components/ui";
 import { formatMinutes, workoutLabel } from "@/components/WorkoutList";
 import { WeeklyBars, type WeekBar } from "@/components/WeeklyBars";
@@ -15,7 +16,7 @@ import { fmt, volume } from "@/lib/workouts/compare";
 import { muscleSplit } from "@/lib/workouts/muscles";
 import { exerciseProgress, practicedExercises, trendLabel } from "@/lib/workouts/progress";
 import { listWorkouts, recentMuscu } from "@/lib/workouts/queries";
-import { rankRuns, SCORE_MIN_KM } from "@/lib/workouts/run-score";
+import { isScorable, rankRuns, SCORE_MIN_KM } from "@/lib/workouts/run-score";
 import { bestStreak, regularityTrend, streakWeeks, weekIndex, weeklySeries } from "@/lib/workouts/stats";
 import type { WorkoutSummary } from "@/lib/workouts/types";
 
@@ -25,6 +26,7 @@ const WEEKS = 12;
 const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
 const dayNum = new Intl.DateTimeFormat("fr-FR", { day: "numeric", timeZone: "UTC" });
 const dayShort = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", timeZone: "Europe/Paris" });
+const pointDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
 const at = (ymd: string) => new Date(`${ymd}T12:00:00Z`);
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -267,22 +269,39 @@ function Cardio({ rows, km, now }: { rows: Row[]; km: boolean; now: Date }) {
   }
   const series = km ? kmSeries.map(round1) : weeklySeries(rows, "cardio", WEEKS, now);
   const month = rows.filter((w) => now.getTime() - new Date(w.performed_at).getTime() < 28 * 86_400_000);
-  const minutes = month.reduce((t, w) => t + (w.duration_min ?? 0), 0);
   const runs = rows.filter((w) => w.cardio_type === "course" && w.distance_km && w.duration_min);
   const longest = [...runs].sort((a, b) => b.distance_km! - a.distance_km!)[0];
   // Allure : seulement les sorties d'au moins 3 km, un sprint de 500 m ne dit rien de l'endurance.
   const fastest = runs.filter((w) => w.distance_km! >= 3).sort((a, b) => a.duration_min! / a.distance_km! - b.duration_min! / b.distance_km!)[0];
   const padel = month.filter((w) => w.cardio_type === "padel").length;
   const runKm = month.filter((w) => w.cardio_type === "course").reduce((t, w) => t + (w.distance_km ?? 0), 0);
-  const items: [string, string][] = [[minutes ? formatMinutes(minutes) : "0 h", "de cardio en 4 semaines"]];
+  const items: [string, string][] = [];
   if (runs.length) items.push([`${fmt(round1(runKm))} km`, "courus en 4 semaines"]);
   if (longest) items.push([`${fmt(longest.distance_km!)} km`, `plus longue course, ${agoLabel(longest.performed_at, now)}`]);
   if (fastest) items.push([pace(fastest.duration_min, fastest.distance_km)!, `meilleure allure sur 3 km et plus, ${agoLabel(fastest.performed_at, now)}`]);
   if (rows.some((w) => w.cardio_type === "padel")) items.push([String(padel), `match${padel > 1 ? "s" : ""} de padel en 4 semaines`]);
-  const best = rankRuns(rows).slice(0, 5);
+  const scored: ScorePoint[] = rankRuns(rows)
+    .sort((a, b) => a.performed_at.localeCompare(b.performed_at))
+    .map((w) => ({
+      id: w.id,
+      score: w.score,
+      date: pointDate.format(new Date(w.performed_at)),
+      day: `${formatShortDay(w.performed_at)} · ${pace(w.duration_min, w.distance_km)}`,
+      detail: [`${formatNumber(w.distance_km!)} km`, w.elevation_m! > 0 && `${w.elevation_m} m D+`].filter(Boolean).join(" · "),
+    }));
   const title = km ? "Kilomètres par semaine" : "Heures par semaine";
   return (
     <>
+      {scored.length > 0 ? (
+        <section aria-labelledby="score-title">
+          <SectionTitle id="score-title">Tes courses ramenées à 10 km plat</SectionTitle>
+          <div className="mt-3">
+            <RunScoreChart points={scored} />
+          </div>
+        </section>
+      ) : (
+        rows.some(isScorable) && <p className="rounded-card bg-surface p-4 text-[15px] text-muted">Ajoute le dénivelé à tes courses de {SCORE_MIN_KM} km et plus pour les comparer entre elles.</p>
+      )}
       <section aria-labelledby="cardio-title">
         <SectionTitle
           id="cardio-title"
@@ -307,29 +326,7 @@ function Cardio({ rows, km, now }: { rows: Row[]; km: boolean; now: Date }) {
         </div>
         <p className="mt-2 text-sm text-faint">Touche une barre pour voir les séances.</p>
       </section>
-      <Stats items={items} />
-      {best.length > 0 && (
-        <section aria-labelledby="best-title">
-          <SectionTitle id="best-title">Tes meilleures courses</SectionTitle>
-          <ol className="mt-1">
-            {best.map((w, i) => (
-              <li key={w.id} className="border-t border-surface first:border-t-0">
-                <Link href={`/seance/${w.id}`} className="press flex min-h-16 items-center gap-3.5 py-2.5">
-                  <span className="font-display w-5 shrink-0 text-center text-[19px] font-extrabold text-faint">{i + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{[`${formatNumber(w.distance_km!)} km`, w.elevation_m! > 0 && `${w.elevation_m} m D+`].filter(Boolean).join(" · ")}</span>
-                    <span className="block truncate text-sm text-faint">
-                      {formatShortDay(w.performed_at)} · {pace(w.duration_min, w.distance_km)}
-                    </span>
-                  </span>
-                  <span className="font-display text-[22px] font-extrabold tabular-nums text-cardio">{formatMinutes(Math.round(w.score))}</span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-2 text-sm text-faint">Temps équivalent sur 10 km plat, à partir de {SCORE_MIN_KM} km. Plus c&apos;est bas, mieux c&apos;est.</p>
-        </section>
-      )}
+      {items.length > 0 && <Stats items={items} />}
     </>
   );
 }
