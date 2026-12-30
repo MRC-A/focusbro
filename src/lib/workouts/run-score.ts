@@ -9,10 +9,11 @@ type Run = Pick<WorkoutSummary, "cardio_type" | "duration_min" | "distance_km" |
 export const isScorable = (w: Run) => w.cardio_type === "course" && Boolean(w.duration_min) && (w.distance_km ?? 0) >= SCORE_MIN_KM;
 
 /**
- * Poids de la distance : à 1, seule la vitesse compterait. Riegel (1,06) prédit un chrono, mais note mieux un 5 km rapide
- * qu'un 15 km tranquille. À 1,25, tenir longtemps rapporte assez pour que la sortie longue passe devant.
+ * Poids de la distance : à 1, seule la vitesse compterait ; Riegel (1,06) est l'usage pour comparer des chronos.
+ * À 1,10, une longue est un peu valorisée. Plus haut (1,25 essayé), deux courses au même cardio, 6 et 15 km,
+ * s'écartaient de 15 points : courir plus long passait pour un progrès.
  */
-const DISTANCE_POWER = 1.25;
+const DISTANCE_POWER = 1.1;
 
 /**
  * Score d'une course, plus haut = mieux. 100 points = 10 km plat en 50 min ; 100 m de D+ comptent comme 1 km.
@@ -33,4 +34,12 @@ export function rankRuns<T extends Run>(workouts: T[]): (T & { score: number })[
       return score === null ? [] : [{ ...w, score }];
     })
     .sort((a, b) => b.score - a.score);
+}
+
+/** Une course au milieu de ses voisines au classement : `size` courses, elle comprise, ou moins s'il n'y en a pas assez. */
+export function neighbours<T extends { id: string }>(ranked: T[], id: string, size = 5): (T & { rank: number })[] {
+  const at = ranked.findIndex((r) => r.id === id);
+  if (at < 0) return [];
+  const from = Math.max(0, Math.min(at - Math.floor(size / 2), ranked.length - size));
+  return ranked.map((r, i) => ({ ...r, rank: i + 1 })).slice(from, from + size);
 }

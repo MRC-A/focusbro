@@ -7,13 +7,13 @@ import { formatMinutes, workoutLabel } from "@/components/WorkoutList";
 import { kudosFor, nameOf, publicProfiles } from "@/lib/community/queries";
 import { kudosSentence } from "@/lib/community/wall";
 import { effortOf } from "@/lib/effort";
-import { formatDay, formatNumber } from "@/lib/format";
+import { formatDay, formatNumber, formatShortDay } from "@/lib/format";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { nextTimeAdvice, pace, speed } from "@/lib/workouts/advice";
 import { fmt, formatSets, setCount, volume, type Verdict } from "@/lib/workouts/compare";
 import { loadTypeOf, parseEquipment } from "@/lib/workouts/loads";
 import { getWorkout, listWorkouts, workoutReport } from "@/lib/workouts/queries";
-import { isScorable, rankRuns } from "@/lib/workouts/run-score";
+import { isScorable, neighbours, rankRuns } from "@/lib/workouts/run-score";
 import { CARDIO_LABELS } from "@/lib/workouts/schema";
 import { deleteWorkout } from "../actions";
 
@@ -125,6 +125,24 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
             <p className="text-[15px] text-muted">
               {rank === 0 ? "Ta meilleure course" : `Ta ${rank + 1}e meilleure course`} sur {ranked.length}
             </p>
+          )}
+          {ranked.length > 1 && (
+            <ol aria-label="Tes courses les plus proches" className="mt-3">
+              {neighbours(ranked, w.id).map((r) => (
+                <li key={r.id} aria-current={r.id === w.id || undefined} className="border-t border-raised">
+                  <Link href={`/seance/${r.id}`} className={`press flex min-h-14 items-center gap-3 py-2 ${r.id === w.id ? "text-cardio" : ""}`}>
+                    <span className={`w-5 shrink-0 text-center font-extrabold tabular-nums ${r.id === w.id ? "" : "text-faint"}`}>{r.rank}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{[`${formatNumber(r.distance_km!)} km`, r.elevation_m! > 0 && `${r.elevation_m} m D+`].filter(Boolean).join(" · ")}</span>
+                      <span className="block truncate text-sm text-faint">
+                        {formatShortDay(r.performed_at)} · {pace(r.duration_min, r.distance_km)}
+                      </span>
+                    </span>
+                    <span className="font-display text-[19px] font-extrabold tabular-nums">{Math.round(r.score)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
           )}
         </section>
       )}
