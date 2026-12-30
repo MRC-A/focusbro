@@ -7,7 +7,7 @@ import { Sparkline } from "@/components/ProgressChart";
 import { buttonClass, PageTitle, SectionTitle, Segmented } from "@/components/ui";
 import { formatMinutes, workoutLabel } from "@/components/WorkoutList";
 import { WeeklyBars, type WeekBar } from "@/components/WeeklyBars";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, formatShortDay } from "@/lib/format";
 import { addDays, agoLabel, daysBetween, mondayOf, parisDay } from "@/lib/paris";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { pace } from "@/lib/workouts/advice";
@@ -15,6 +15,7 @@ import { fmt, volume } from "@/lib/workouts/compare";
 import { muscleSplit } from "@/lib/workouts/muscles";
 import { exerciseProgress, practicedExercises, trendLabel } from "@/lib/workouts/progress";
 import { listWorkouts, recentMuscu } from "@/lib/workouts/queries";
+import { rankRuns, SCORE_MIN_KM } from "@/lib/workouts/run-score";
 import { bestStreak, regularityTrend, streakWeeks, weekIndex, weeklySeries } from "@/lib/workouts/stats";
 import type { WorkoutSummary } from "@/lib/workouts/types";
 
@@ -278,6 +279,7 @@ function Cardio({ rows, km, now }: { rows: Row[]; km: boolean; now: Date }) {
   if (longest) items.push([`${fmt(longest.distance_km!)} km`, `plus longue course, ${agoLabel(longest.performed_at, now)}`]);
   if (fastest) items.push([pace(fastest.duration_min, fastest.distance_km)!, `meilleure allure sur 3 km et plus, ${agoLabel(fastest.performed_at, now)}`]);
   if (rows.some((w) => w.cardio_type === "padel")) items.push([String(padel), `match${padel > 1 ? "s" : ""} de padel en 4 semaines`]);
+  const best = rankRuns(rows).slice(0, 5);
   const title = km ? "Kilomètres par semaine" : "Heures par semaine";
   return (
     <>
@@ -306,6 +308,28 @@ function Cardio({ rows, km, now }: { rows: Row[]; km: boolean; now: Date }) {
         <p className="mt-2 text-sm text-faint">Touche une barre pour voir les séances.</p>
       </section>
       <Stats items={items} />
+      {best.length > 0 && (
+        <section aria-labelledby="best-title">
+          <SectionTitle id="best-title">Tes meilleures courses</SectionTitle>
+          <ol className="mt-1">
+            {best.map((w, i) => (
+              <li key={w.id} className="border-t border-surface first:border-t-0">
+                <Link href={`/seance/${w.id}`} className="press flex min-h-16 items-center gap-3.5 py-2.5">
+                  <span className="font-display w-5 shrink-0 text-center text-[19px] font-extrabold text-faint">{i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{[`${formatNumber(w.distance_km!)} km`, w.elevation_m! > 0 && `${w.elevation_m} m D+`].filter(Boolean).join(" · ")}</span>
+                    <span className="block truncate text-sm text-faint">
+                      {formatShortDay(w.performed_at)} · {pace(w.duration_min, w.distance_km)}
+                    </span>
+                  </span>
+                  <span className="font-display text-[22px] font-extrabold tabular-nums text-cardio">{formatMinutes(Math.round(w.score))}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-2 text-sm text-faint">Temps équivalent sur 10 km plat, à partir de {SCORE_MIN_KM} km. Plus c&apos;est bas, mieux c&apos;est.</p>
+        </section>
+      )}
     </>
   );
 }

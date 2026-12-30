@@ -58,7 +58,7 @@ export async function globalFeed(
   const since = new Date(now.getTime() - (opts.days ?? 30) * 86_400_000).toISOString();
   const query = supabase
     .from("workouts")
-    .select("id, user_id, category, cardio_type, title, performed_at, duration_min, distance_km, rpe, kudos(user_id, created_at)")
+    .select("id, user_id, category, cardio_type, title, performed_at, duration_min, distance_km, elevation_m, rpe, kudos(user_id, created_at)")
     .gte("performed_at", since)
     .lte("performed_at", now.toISOString())
     .order("performed_at", { ascending: false })
