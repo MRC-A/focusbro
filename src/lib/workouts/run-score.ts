@@ -9,20 +9,21 @@ type Run = Pick<WorkoutSummary, "cardio_type" | "duration_min" | "distance_km" |
 export const isScorable = (w: Run) => w.cardio_type === "course" && Boolean(w.duration_min) && (w.distance_km ?? 0) >= SCORE_MIN_KM;
 
 /**
- * Poids de la distance : à 1, seule la vitesse compterait ; Riegel (1,06) est l'usage pour comparer des chronos.
- * À 1,10, une longue est un peu valorisée. Plus haut (1,25 essayé), deux courses au même cardio, 6 et 15 km,
- * s'écartaient de 15 points : courir plus long passait pour un progrès.
+ * Réglages choisis pour que le classement colle aux souvenirs d'un coureur sur 14 courses, pas une formule scientifique.
+ * Distance : à 1, seule la vitesse compterait ; à 1,2, une longue est valorisée sans dépasser une belle perf.
  */
-const DISTANCE_POWER = 1.1;
+const DISTANCE_POWER = 1.2;
+/** 100 m de D+ comptent comme 0,5 km de plat : sur une boucle, la descente rend une partie de l'effort. */
+const KM_PER_100M_UP = 0.5;
 
 /**
- * Score d'une course, plus haut = mieux. 100 points = 10 km plat en 50 min ; 100 m de D+ comptent comme 1 km.
+ * Score d'une course, plus haut = mieux. 100 points = 10 km plat en 50 min.
  * C'est une note pour comparer ses courses, pas une prédiction de chrono.
  * Sans dénivelé connu, pas de score : le supposer nul fausserait les comparaisons.
  */
 export function runScore(w: Run): number | null {
   if (!isScorable(w) || w.elevation_m === null) return null;
-  const km = w.distance_km! + w.elevation_m / 100;
+  const km = w.distance_km! + (w.elevation_m / 100) * KM_PER_100M_UP;
   return (100 * 50 * (km / 10) ** DISTANCE_POWER) / w.duration_min!;
 }
 

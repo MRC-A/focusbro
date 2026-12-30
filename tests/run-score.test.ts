@@ -15,11 +15,20 @@ describe("score de course", () => {
     expect(runScore(run(50, 10, 100))!).toBeGreaterThan(100);
   });
 
-  it("ne prend pas une sortie plus longue pour un progrès", () => {
-    // 21 et 29 novembre : 6 et 15 km au même cardio (168 bpm), à 8 jours d'écart.
-    const gap = runScore(run(98, 15.01, 203))! - runScore(run(35, 6.06, 36))!;
-    expect(gap).toBeGreaterThan(0);
-    expect(gap).toBeLessThan(5);
+  it("classe les courses de référence comme elles ont été vécues", () => {
+    const real = {
+      etoile: run(65, 10.96, 336),
+      ekiden: run(51, 10.12, 14),
+      normale: run(30, 5.72, 109),
+      longue: run(98, 15.01, 203),
+      tranquille: run(35, 6.06, 36),
+    };
+    const s = Object.fromEntries(Object.entries(real).map(([k, r]) => [k, runScore(r)!]));
+    expect(Math.min(s.etoile, s.ekiden)).toBeGreaterThan(s.normale + 3);
+    expect(s.normale).toBeGreaterThan(s.longue);
+    // 6 et 15 km au même cardio, à 8 jours d'écart : la longue vaut plus, sans faire croire à un gros progrès.
+    expect(s.longue).toBeGreaterThan(s.tranquille);
+    expect(s.longue - s.tranquille).toBeLessThan(10);
   });
 
   it("ne note pas sans dénivelé connu, sous 3 km ou hors course", () => {
