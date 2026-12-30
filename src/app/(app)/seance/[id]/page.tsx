@@ -53,7 +53,7 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
   const isMuscu = w.category === "muscu";
   const report = await workoutReport(supabase, w);
   const equipment = mine ? parseEquipment(me?.equipment) : null;
-  // Score de course : visible par l'auteur seulement.
+  // Équivalent 10 km plat : visible par l'auteur seulement.
   const scorable = mine && isScorable(w);
   const ranked = scorable && w.elevation_m !== null ? rankRuns(await listWorkouts(supabase, { userId, category: "cardio", limit: 1000 })) : [];
   const rank = ranked.findIndex((r) => r.id === w.id);
@@ -118,9 +118,9 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
       {rank >= 0 && (
         <section aria-labelledby="score-title" className="rounded-card bg-surface p-4">
           <h2 id="score-title" className="text-[15px] text-muted">
-            Score de course
+            Équivalent 10 km plat, estimation
           </h2>
-          <p className="font-display text-[34px] font-extrabold leading-tight tabular-nums text-cardio">{Math.round(ranked[rank].score)}</p>
+          <p className="font-display text-[34px] font-extrabold leading-tight tabular-nums text-cardio">{Math.round(ranked[rank].flat10k)} min</p>
           {ranked.length > 1 && (
             <p className="text-[15px] text-muted">
               {rank === 0 ? "Ta meilleure course" : `Ta ${rank + 1}e meilleure course`} sur {ranked.length}
@@ -138,7 +138,7 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
                         {formatShortDay(r.performed_at)} · {pace(r.duration_min, r.distance_km)}
                       </span>
                     </span>
-                    <span className="font-display text-[19px] font-extrabold tabular-nums">{Math.round(r.score)}</span>
+                    <span className="whitespace-nowrap font-display text-[19px] font-extrabold tabular-nums">{Math.round(r.flat10k)} min</span>
                   </Link>
                 </li>
               ))}

@@ -284,7 +284,7 @@ function Cardio({ rows, km, now }: { rows: Row[]; km: boolean; now: Date }) {
     .sort((a, b) => a.performed_at.localeCompare(b.performed_at))
     .map((w) => ({
       id: w.id,
-      score: w.score,
+      flat10k: w.flat10k,
       date: pointDate.format(new Date(w.performed_at)),
       day: `${formatShortDay(w.performed_at)} · ${pace(w.duration_min, w.distance_km)}`,
       detail: [`${formatNumber(w.distance_km!)} km`, w.elevation_m! > 0 && `${w.elevation_m} m D+`].filter(Boolean).join(" · "),
@@ -294,7 +294,7 @@ function Cardio({ rows, km, now }: { rows: Row[]; km: boolean; now: Date }) {
     <>
       {scored.length > 0 ? (
         <section aria-labelledby="score-title">
-          <SectionTitle id="score-title">Score de tes courses</SectionTitle>
+          <SectionTitle id="score-title">Tes courses en 10 km plat</SectionTitle>
           <div className="mt-3">
             <RunScoreChart points={scored} />
           </div>

@@ -6,7 +6,7 @@ import { nextTimeAdvice } from "@/lib/workouts/advice";
 import { getWorkout, listWorkouts, recentMuscu, workoutReport, type Supabase } from "@/lib/workouts/queries";
 import { CARDIO_TYPES, workoutInputSchema } from "@/lib/workouts/schema";
 import { LOAD_TYPES, describeEquipment, equipmentSchema, feasibleLoads, loadTypeOf, parseEquipment } from "@/lib/workouts/loads";
-import { runScore } from "@/lib/workouts/run-score";
+import { flat10kMinutes } from "@/lib/workouts/run-score";
 import { streakWeeks } from "@/lib/workouts/stats";
 import { startOfWeek } from "@/lib/workouts/week";
 import type { WorkoutDetail } from "@/lib/workouts/types";
@@ -23,7 +23,7 @@ const fail = (message: string) => ({ content: [{ type: "text" as const, text: me
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 
 function summarize(w: WorkoutDetail) {
-  const score = runScore(w);
+  const flat10k = flat10kMinutes(w);
   const base = {
     id: w.id,
     categorie: w.category,
@@ -42,7 +42,7 @@ function summarize(w: WorkoutDetail) {
       denivele_m: w.elevation_m,
       fc_moy: w.avg_hr,
       allure: pace(w.duration_min, w.distance_km),
-      score_course: score === null ? undefined : round(score, 0),
+      equivalent_10km_plat_min: flat10k === null ? undefined : round(flat10k, 0),
     };
   }
   return {
@@ -101,7 +101,7 @@ export function createMcpServer(ctx: Ctx) {
         "appuie-toi sur le champ `comparaison` renvoyé par enregistrer_seance ou bilan_seance. Pour importer des sorties Strava, " +
         "lis-les avec le connecteur Strava puis utilise importer_sorties_strava (sans doublon grâce à l'ID Strava). " +
         "Strava ne sert qu'à remplir les métriques de FocusBro : date, sport, durée, distance et dénivelé positif (l'allure et le score de course en découlent). " +
-        "Pour comparer des courses différentes, utilise `score_course` de bilan_seance : points, plus haut = mieux, 100 = 10 km plat en 50 min, à partir de 3 km. La distance et le dénivelé rapportent ; ce n'est pas une prédiction de chrono. " +
+        "Pour comparer des courses différentes, utilise `equivalent_10km_plat_min` de bilan_seance : temps estimé sur 10 km plat à effort égal, en minutes, plus bas = mieux, à partir de 3 km. C'est une estimation, à une ou deux minutes près. " +
         "Si l'utilisateur envoie une capture d'écran d'un récap (Strava ou autre), lis-y ces valeurs, montre-les-lui, puis utilise enregistrer_seance. " +
         "Pour préparer une séance à l'avance, regarde d'abord l'historique (historique_exercice, lister_seances) et le matériel (profil_et_semaine → materiel), " +
         "ne propose que des charges faisables avec ses disques, propose la séance à l'utilisateur, " +
