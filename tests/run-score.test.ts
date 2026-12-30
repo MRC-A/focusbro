@@ -1,18 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { rankRuns, runScore } from "@/lib/workouts/run-score";
+import { neighbours, rankRuns, runScore } from "@/lib/workouts/run-score";
 
 const run = (duration_min: number | null, distance_km: number | null, elevation_m: number | null, cardio_type: "course" | "padel" = "course") => ({ cardio_type, duration_min, distance_km, elevation_m });
 
 describe("score de course", () => {
-  it("vaut le temps réel sur 10 km plat", () => {
-    expect(runScore(run(50, 10, 0))).toBe(50);
+  it("vaut 100 pour 10 km plat en 50 min, plus si on va plus vite", () => {
+    expect(runScore(run(50, 10, 0))).toBe(100);
+    expect(runScore(run(40, 10, 0))).toBe(125);
   });
 
-  it("tient compte du dénivelé et de la distance", () => {
-    // 30 décembre 2026 : 45:37 avec les secondes de Strava, 45:06 avec les 30 min enregistrées.
-    expect(runScore(run(1820 / 60, 5.71876, 108.7))! * 60).toBeCloseTo(2737, -1);
-    expect(runScore(run(30, 5.72, 109))).toBeCloseTo(45.1, 1);
-    expect(runScore(run(50, 10, 100))!).toBeLessThan(50);
+  it("à la même allure, plus long ou plus vallonné vaut plus", () => {
+    expect(runScore(run(75, 15, 0))!).toBeGreaterThan(runScore(run(50, 10, 0))!);
+    expect(runScore(run(25, 5, 0))!).toBeLessThan(runScore(run(50, 10, 0))!);
+    expect(runScore(run(50, 10, 100))!).toBeGreaterThan(100);
+  });
+
+  it("suit la loi de Riegel : doubler la distance en 2^1,07 fois le temps vaut autant", () => {
+    expect(runScore(run(50 * 2 ** 1.07, 20, 0))).toBeCloseTo(100);
+  });
+
+  it("compte 100 m de D+ comme 650 m de plat", () => {
+    expect(runScore(run(50, 10, 100))).toBeCloseTo(runScore(run(50, 10.65, 0))!);
   });
 
   it("ne note pas sans dénivelé connu, sous 3 km ou hors course", () => {
@@ -23,6 +31,16 @@ describe("score de course", () => {
   });
 
   it("classe la meilleure d'abord", () => {
-    expect(rankRuns([run(24, 5.03, 32), run(65, 10.96, 336), run(30, 5.72, null), run(30, 5.72, 109)]).map((r) => r.distance_km)).toEqual([10.96, 5.72, 5.03]);
+    expect(rankRuns([run(24, 5.03, 32), run(65, 10.96, 336), run(30, 5.72, null), run(30, 5.72, 109)]).map((r) => r.distance_km)).toEqual([5.03, 5.72, 10.96]);
+  });
+
+  it("entoure une course de ses voisines au classement", () => {
+    const ranked = ["a", "b", "c", "d", "e", "f", "g"].map((id) => ({ id }));
+    const around = (id: string) => neighbours(ranked, id).map((r) => `${r.rank}${r.id}`).join(" ");
+    expect(around("d")).toBe("2b 3c 4d 5e 6f");
+    expect(around("a")).toBe("1a 2b 3c 4d 5e");
+    expect(around("g")).toBe("3c 4d 5e 6f 7g");
+    expect(neighbours(ranked.slice(0, 2), "b")).toHaveLength(2);
+    expect(neighbours(ranked, "absente")).toEqual([]);
   });
 });

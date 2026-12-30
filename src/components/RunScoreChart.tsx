@@ -10,28 +10,27 @@ export type ScorePoint = { id: string; score: number; date: string; day: string;
 const W = 353;
 const H = 210;
 const PAD = { top: 14, right: 10, bottom: 26, left: 34 };
-const min = (n: number) => `${Math.round(n)} min`;
+const pts = (n: number) => String(Math.round(n));
 
 /**
  * Score de chaque course, de la plus ancienne à la plus récente, espacées régulièrement.
- * L'axe est retourné : un temps plus court est plus haut, donc la courbe monte quand on progresse.
  */
 export function RunScoreChart({ points }: { points: ScorePoint[] }) {
   const n = points.length;
   const [selected, setSelected] = useState(n - 1);
   const cur = points[selected] ?? points[n - 1];
   const scores = points.map((p) => p.score);
-  const best = Math.min(...scores);
-  const worst = Math.max(...scores);
+  const best = Math.max(...scores);
+  const worst = Math.min(...scores);
   const record = scores.indexOf(best);
-  const gain = Math.round(scores[0]) - Math.round(scores[n - 1]);
+  const gain = Math.round(scores[n - 1]) - Math.round(scores[0]);
 
-  const step = worst - best > 20 ? 10 : worst - best > 6 ? 5 : 2;
-  const top = Math.floor((best - 0.5) / step) * step;
-  const bottom = Math.ceil((worst + 0.5) / step) * step;
-  const ticks = Array.from({ length: (bottom - top) / step + 1 }, (_, i) => top + i * step);
+  const step = best - worst > 25 ? 20 : best - worst > 10 ? 10 : 5;
+  const top = Math.ceil((best + 0.5) / step) * step;
+  const bottom = Math.max(0, Math.floor((worst - 0.5) / step) * step);
+  const ticks = Array.from({ length: (top - bottom) / step + 1 }, (_, i) => bottom + i * step);
   const x = (i: number) => (n === 1 ? (PAD.left + W - PAD.right) / 2 : PAD.left + 6 + (i / (n - 1)) * (W - PAD.left - PAD.right - 12));
-  const y = (v: number) => PAD.top + ((v - top) / (bottom - top)) * (H - PAD.top - PAD.bottom);
+  const y = (v: number) => PAD.top + ((top - v) / (top - bottom)) * (H - PAD.top - PAD.bottom);
   // Au plus 4 dates affichées, comme sur la courbe d'un exercice.
   const k = Math.min(n, 4);
   const labelled = new Set(Array.from({ length: k }, (_, j) => (k === 1 ? 0 : Math.round((j * (n - 1)) / (k - 1)))));
@@ -41,9 +40,9 @@ export function RunScoreChart({ points }: { points: ScorePoint[] }) {
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-3 gap-3">
         {[
-          ["Dernière", min(scores[n - 1]), ""],
-          ["Record", min(best), ""],
-          ["Depuis le début", n < 2 ? "—" : gain === 0 ? "=" : `${gain > 0 ? "−" : "+"}${Math.abs(gain)} min`, gain > 0 ? "text-good" : ""],
+          ["Dernière", pts(scores[n - 1]), ""],
+          ["Record", pts(best), ""],
+          ["Depuis le début", n < 2 ? "—" : gain === 0 ? "=" : `${gain > 0 ? "+" : "−"}${Math.abs(gain)}`, gain > 0 ? "text-good" : ""],
         ].map(([label, value, tone]) => (
           <div key={label} className="flex flex-col-reverse justify-end">
             <dt className="text-sm text-faint">{label}</dt>
@@ -82,21 +81,21 @@ export function RunScoreChart({ points }: { points: ScorePoint[] }) {
               key={p.id}
               type="button"
               aria-pressed={i === selected}
-              aria-label={`${p.day} : ${min(p.score)}, ${p.detail}`}
+              aria-label={`${p.day} : ${pts(p.score)}, ${p.detail}`}
               onClick={() => setSelected(i)}
               className="absolute inset-y-0"
               style={{ left: `${((x(i) - slot / 2) / W) * 100}%`, width: `${(slot / W) * 100}%` }}
             />
           ))}
         </div>
-        <p className="mt-1 text-sm text-faint">Plus c&apos;est haut, plus tu es rapide. En blanc, ton record.</p>
+        <p className="mt-1 text-sm text-faint">100 = 10 km plat en 50 min. En blanc, ton record.</p>
       </div>
       <Link href={`/seance/${cur.id}`} className="press flex min-h-16 items-center gap-3 rounded-card bg-surface px-4 py-3">
         <span className="min-w-0 flex-1">
           <span className="block text-sm text-faint">{cur.day}</span>
           <span className="block truncate font-semibold tabular-nums">{cur.detail}</span>
         </span>
-        <span className="font-display text-[22px] font-extrabold tabular-nums">{min(cur.score)}</span>
+        <span className="font-display text-[22px] font-extrabold tabular-nums">{pts(cur.score)}</span>
         <Icon name="chevron" size={18} className="text-faint" />
       </Link>
     </div>
