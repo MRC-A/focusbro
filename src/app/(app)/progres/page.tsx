@@ -294,7 +294,7 @@ function Cardio({ rows, km, now }: { rows: Row[]; km: boolean; now: Date }) {
     <>
       {scored.length > 0 ? (
         <section aria-labelledby="score-title">
-          <SectionTitle id="score-title">Tes courses ramenées à 10 km plat</SectionTitle>
+          <SectionTitle id="score-title">Score de tes courses</SectionTitle>
           <div className="mt-3">
             <RunScoreChart points={scored} />
           </div>

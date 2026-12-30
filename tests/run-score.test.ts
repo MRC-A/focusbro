@@ -4,15 +4,19 @@ import { rankRuns, runScore } from "@/lib/workouts/run-score";
 const run = (duration_min: number | null, distance_km: number | null, elevation_m: number | null, cardio_type: "course" | "padel" = "course") => ({ cardio_type, duration_min, distance_km, elevation_m });
 
 describe("score de course", () => {
-  it("vaut le temps réel sur 10 km plat", () => {
-    expect(runScore(run(50, 10, 0))).toBe(50);
+  it("vaut 100 pour 10 km plat en 50 min, plus si on va plus vite", () => {
+    expect(runScore(run(50, 10, 0))).toBe(100);
+    expect(runScore(run(40, 10, 0))).toBe(125);
   });
 
-  it("tient compte du dénivelé et de la distance", () => {
-    // 30 décembre 2026 : 45:37 avec les secondes de Strava, 45:06 avec les 30 min enregistrées.
-    expect(runScore(run(1820 / 60, 5.71876, 108.7))! * 60).toBeCloseTo(2737, -1);
-    expect(runScore(run(30, 5.72, 109))).toBeCloseTo(45.1, 1);
-    expect(runScore(run(50, 10, 100))!).toBeLessThan(50);
+  it("à la même allure, plus long ou plus vallonné vaut plus", () => {
+    expect(runScore(run(75, 15, 0))!).toBeGreaterThan(runScore(run(50, 10, 0))!);
+    expect(runScore(run(25, 5, 0))!).toBeLessThan(runScore(run(50, 10, 0))!);
+    expect(runScore(run(50, 10, 100))!).toBeGreaterThan(100);
+  });
+
+  it("les 15 km du 29 novembre passent devant les 5 km rapides du 12 décembre", () => {
+    expect(runScore(run(98, 15.01, 203))!).toBeGreaterThan(runScore(run(24, 5.03, 32))! + 2);
   });
 
   it("ne note pas sans dénivelé connu, sous 3 km ou hors course", () => {

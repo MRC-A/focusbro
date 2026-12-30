@@ -42,7 +42,7 @@ function summarize(w: WorkoutDetail) {
       denivele_m: w.elevation_m,
       fc_moy: w.avg_hr,
       allure: pace(w.duration_min, w.distance_km),
-      equivalent_10km_plat_min: score === null ? undefined : round(score),
+      score_course: score === null ? undefined : round(score, 0),
     };
   }
   return {
@@ -101,7 +101,7 @@ export function createMcpServer(ctx: Ctx) {
         "appuie-toi sur le champ `comparaison` renvoyé par enregistrer_seance ou bilan_seance. Pour importer des sorties Strava, " +
         "lis-les avec le connecteur Strava puis utilise importer_sorties_strava (sans doublon grâce à l'ID Strava). " +
         "Strava ne sert qu'à remplir les métriques de FocusBro : date, sport, durée, distance et dénivelé positif (l'allure et le score de course en découlent). " +
-        "Pour comparer des courses différentes, utilise `equivalent_10km_plat_min` de bilan_seance : temps équivalent sur 10 km plat, plus bas = mieux, à partir de 3 km. " +
+        "Pour comparer des courses différentes, utilise `score_course` de bilan_seance : points, plus haut = mieux, 100 = 10 km plat en 50 min, à partir de 3 km. La distance et le dénivelé rapportent ; ce n'est pas une prédiction de chrono. " +
         "Si l'utilisateur envoie une capture d'écran d'un récap (Strava ou autre), lis-y ces valeurs, montre-les-lui, puis utilise enregistrer_seance. " +
         "Pour préparer une séance à l'avance, regarde d'abord l'historique (historique_exercice, lister_seances) et le matériel (profil_et_semaine → materiel), " +
         "ne propose que des charges faisables avec ses disques, propose la séance à l'utilisateur, " +

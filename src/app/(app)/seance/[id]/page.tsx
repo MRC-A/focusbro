@@ -118,9 +118,9 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
       {rank >= 0 && (
         <section aria-labelledby="score-title" className="rounded-card bg-surface p-4">
           <h2 id="score-title" className="text-[15px] text-muted">
-            Équivalent 10 km plat
+            Score de course
           </h2>
-          <p className="font-display text-[34px] font-extrabold leading-tight tabular-nums text-cardio">{formatMinutes(Math.round(ranked[rank].score))}</p>
+          <p className="font-display text-[34px] font-extrabold leading-tight tabular-nums text-cardio">{Math.round(ranked[rank].score)}</p>
           {ranked.length > 1 && (
             <p className="text-[15px] text-muted">
               {rank === 0 ? "Ta meilleure course" : `Ta ${rank + 1}e meilleure course`} sur {ranked.length}
