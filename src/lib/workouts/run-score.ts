@@ -9,12 +9,15 @@ type Run = Pick<WorkoutSummary, "cardio_type" | "duration_min" | "distance_km" |
 export const isScorable = (w: Run) => w.cardio_type === "course" && Boolean(w.duration_min) && (w.distance_km ?? 0) >= SCORE_MIN_KM;
 
 /**
- * Réglages choisis pour que le classement colle aux souvenirs d'un coureur sur 14 courses, pas une formule scientifique.
- * Distance : à 1, seule la vitesse compterait ; à 1,2, une longue est valorisée sans dépasser une belle perf.
+ * Loi de Riegel : à effort égal, le temps croît comme la distance puissance 1,07.
+ * Valeur de Vickers et Vertosick 2016 (coureurs amateurs), bien calibrée sur 10 km et semi : https://pmc.ncbi.nlm.nih.gov/articles/PMC5000509
  */
-const DISTANCE_POWER = 1.2;
-/** 100 m de D+ comptent comme 0,5 km de plat : sur une boucle, la descente rend une partie de l'effort. */
-const KM_PER_100M_UP = 0.5;
+const DISTANCE_POWER = 1.07;
+/**
+ * 100 m de D+ comptent comme 0,65 km de plat, descente comprise : ajusté sur les temps de courses en boucle belges,
+ * de 8 à 159 km, donc extrapolé pour les sorties plus courtes : https://www.scitepress.org/Papers/2018/69370/69370.pdf
+ */
+const KM_PER_100M_UP = 0.65;
 
 /**
  * Score d'une course, plus haut = mieux. 100 points = 10 km plat en 50 min.

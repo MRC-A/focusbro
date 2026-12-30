@@ -15,20 +15,12 @@ describe("score de course", () => {
     expect(runScore(run(50, 10, 100))!).toBeGreaterThan(100);
   });
 
-  it("classe les courses de référence comme elles ont été vécues", () => {
-    const real = {
-      etoile: run(65, 10.96, 336),
-      ekiden: run(51, 10.12, 14),
-      normale: run(30, 5.72, 109),
-      longue: run(98, 15.01, 203),
-      tranquille: run(35, 6.06, 36),
-    };
-    const s = Object.fromEntries(Object.entries(real).map(([k, r]) => [k, runScore(r)!]));
-    expect(Math.min(s.etoile, s.ekiden)).toBeGreaterThan(s.normale + 3);
-    expect(s.normale).toBeGreaterThan(s.longue);
-    // 6 et 15 km au même cardio, à 8 jours d'écart : la longue vaut plus, sans faire croire à un gros progrès.
-    expect(s.longue).toBeGreaterThan(s.tranquille);
-    expect(s.longue - s.tranquille).toBeLessThan(10);
+  it("suit la loi de Riegel : doubler la distance en 2^1,07 fois le temps vaut autant", () => {
+    expect(runScore(run(50 * 2 ** 1.07, 20, 0))).toBeCloseTo(100);
+  });
+
+  it("compte 100 m de D+ comme 650 m de plat", () => {
+    expect(runScore(run(50, 10, 100))).toBeCloseTo(runScore(run(50, 10.65, 0))!);
   });
 
   it("ne note pas sans dénivelé connu, sous 3 km ou hors course", () => {
@@ -39,7 +31,7 @@ describe("score de course", () => {
   });
 
   it("classe la meilleure d'abord", () => {
-    expect(rankRuns([run(24, 5.03, 32), run(65, 10.96, 336), run(30, 5.72, null), run(30, 5.72, 109)]).map((r) => r.distance_km)).toEqual([10.96, 5.72, 5.03]);
+    expect(rankRuns([run(24, 5.03, 32), run(65, 10.96, 336), run(30, 5.72, null), run(30, 5.72, 109)]).map((r) => r.distance_km)).toEqual([5.03, 5.72, 10.96]);
   });
 
   it("entoure une course de ses voisines au classement", () => {
